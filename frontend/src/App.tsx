@@ -13,11 +13,15 @@ import LedgerView from './components/LedgerView'
 import Portfolio from './components/Portfolio'
 import Research from './components/Research'
 import Trust from './components/Trust'
+import Watchlist from './components/Watchlist'
+import Sidebar from './components/Sidebar'
 import type { Analysis, Claim, Health, IngestResult } from './types'
 
 type Tab = 'research' | 'portfolio' | 'kept' | 'ledger' | 'watch'
 
 const isApp = () => window.location.pathname.replace(/\/+$/, '') === '/app'
+
+const isPhone = () => window.matchMedia?.('(max-width: 760px)')?.matches === true
 
 export default function App() {
   const [onApp, setOnApp] = useState(isApp)
@@ -72,6 +76,22 @@ export default function App() {
     void run()
   }
 
+  const [leftOpen, setLeftOpen] = useState(() => !isPhone())
+  const [rightOpen, setRightOpen] = useState(true)
+  const cite = (c: Claim) => {
+    setCited(c)
+    setRightOpen(true)
+  }
+
+  const select = (t: string) => {
+    if (isPhone()) setLeftOpen(false)
+    setSelected(t)
+    selectedRef.current = t
+    setCited(null)
+    setTab('research')
+    void run()
+  }
+
   const enter = go('/app')
   const synthetic = health?.data_source === 'synthetic-demo'
   const heldCount = analysis?.held.length ?? 0
@@ -113,7 +133,7 @@ export default function App() {
           </nav>
           <header className="top">
             <h1>THE DESK</h1>
-            <p className="tag">Open a stock, add a feed item, and check any claim against its source.</p>
+            <p className="tag">Pick a stock, read the forecast, and check every claim against its source.</p>
             <div className="status" aria-live="polite">
               {health && (
                 <span className={synthetic ? 'chip held' : 'chip ok'}>
@@ -142,7 +162,10 @@ export default function App() {
           </p>
 
           <main className="layout" id="main" tabIndex={-1}>
-            <Feed busy={busy} onIngested={ingested} onRerun={run} last={last} />
+            <Sidebar side="left" label="Stocks and news" open={leftOpen} onToggle={() => setLeftOpen(!leftOpen)}>
+              <Watchlist analysis={analysis} selected={selected} onSelect={select} />
+              <Feed busy={busy} onIngested={ingested} onRerun={run} last={last} />
+            </Sidebar>
 
             <section className="center" aria-label="Analysis">
               <nav className="tabs" aria-label="Views">
@@ -171,30 +194,15 @@ export default function App() {
                   {error}
                 </p>
               )}
-              {busy && !analysis && (
-                <p className="muted">Fetching prices and running the research desk. The first run can take up to a minute.</p>
-              )}
+              {busy && !analysis && <p className="muted">Getting prices and preparing forecasts. The first run can take about a minute.</p>}
               {busy && analysis && (
                 <p className="muted" aria-live="polite">
-                  Re-running the analysis…
+                  Updating the forecasts…
                 </p>
               )}
 
               <div key={tab} className="pane">
-                {tab === 'research' && analysis && (
-                  <Research
-                    analysis={analysis}
-                    selected={selected}
-                    onSelect={(t) => {
-                      setSelected(t)
-                      selectedRef.current = t
-                      setCited(null)
-                      void run()
-                    }}
-                    cited={cited}
-                    onCite={setCited}
-                  />
-                )}
+                {tab === 'research' && <Research analysis={analysis} selected={selected} cited={cited} onCite={cite} />}
                 {tab === 'portfolio' && analysis && <Portfolio p={analysis.portfolio} />}
                 {tab === 'kept' && analysis && <Trust a={analysis} />}
                 {tab === 'ledger' && <LedgerView version={version} />}
@@ -202,7 +210,9 @@ export default function App() {
               </div>
             </section>
 
-            <Evidence cited={cited} thesis={analysis?.theses[selected]} />
+            <Sidebar side="right" label="Source" open={rightOpen} onToggle={() => setRightOpen(!rightOpen)}>
+              <Evidence cited={cited} thesis={analysis?.theses[selected]} />
+            </Sidebar>
           </main>
         </div>
       )}

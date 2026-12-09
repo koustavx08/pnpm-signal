@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
+  build: { assetsInlineLimit: 0 }, // inlined data: fonts are blocked by the Content-Security-Policy
   server: { port: 5173, proxy: { '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true } } },
   test: {
     environment: 'jsdom',

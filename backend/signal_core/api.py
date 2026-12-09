@@ -142,6 +142,12 @@ def _research_routes(app: FastAPI, desk: Desk, analyzer: Analyzer, news: NewsIng
     def universe() -> dict[str, str]:
         return UNIVERSE
 
+    @app.get("/api/prices/{ticker}")
+    def price_history(ticker: str) -> dict[str, Any]:
+        if ticker not in set(UNIVERSE.values()):
+            raise HTTPException(404, "unknown ticker")
+        return analyzer.price_series(ticker)
+
     @app.post("/api/ingest", dependencies=limited)
     def ingest(body: IngestBody) -> dict[str, Any]:
         res = desk.ingest(source=body.source, tier=_tier(body.tier, body.source), text=body.text, title=body.title, url=body.url)

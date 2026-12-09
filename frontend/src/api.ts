@@ -1,4 +1,4 @@
-import type { NewsRefresh, Alert, Analysis, Anchor, Doc, Health, IngestResult, LedgerRow, Proof } from './types'
+import type { PriceSeries, NewsRefresh, Alert, Analysis, Anchor, Doc, Health, IngestResult, LedgerRow, Proof } from './types'
 
 async function j<T>(r: Response): Promise<T> {
   if (!r.ok) {
@@ -17,6 +17,7 @@ const post = (url: string, body?: unknown) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
 
 export const api = {
+  prices: (t: string) => fetch(`/api/prices/${encodeURIComponent(t)}`).then(j<PriceSeries>),
   health: () => fetch('/api/health').then(j<Health>),
   analyze: (tickers: string[], deep: string[]) => post('/api/analyze', { tickers, deep }).then(j<Analysis>),
   ingest: (b: { source: string; tier: string; text: string; title?: string }) => post('/api/ingest', b).then(j<IngestResult>),

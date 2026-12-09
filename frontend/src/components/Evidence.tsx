@@ -32,7 +32,7 @@ export default function Evidence({ cited, thesis }: Props) {
     return (
       <aside className="evidence" aria-label="Source document">
         <h2>Source</h2>
-        <p className="muted">Pick a citation such as doc_0001 to see the exact passage it comes from, highlighted in the original text.</p>
+        <p className="muted">Select a source tag, such as doc_0001, to read the original passage behind a claim.</p>
         {thesis && (
           <p className="muted">
             {thesis.verified.filter((v) => v.ok).length} of {thesis.verified.length} claims for this stock passed the check.

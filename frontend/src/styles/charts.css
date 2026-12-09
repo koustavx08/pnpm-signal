@@ -1,0 +1,295 @@
+/* Chart-led desk: watchlist column, price chart, forecast waterfall. Loaded after desk.css. */
+
+.layout {
+  --left: 18rem;
+  --right: 20rem;
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+}
+.layout:has(> .leftcol.closed) {
+  --left: 3rem;
+}
+.layout:has(> .rightcol.closed) {
+  --right: 3rem;
+}
+.leftcol,
+.rightcol {
+  background: var(--panel);
+  min-width: 0;
+  align-self: stretch;
+}
+.leftcol {
+  border-right: 1px solid var(--rule);
+}
+.rightcol {
+  border-left: 1px solid var(--rule);
+}
+.leftcol .feed {
+  border-right: 0;
+  border-top: 1px solid var(--rule);
+  min-height: 0;
+}
+.rightcol .evidence {
+  border-left: 0;
+  min-height: 0;
+}
+.coltoggle {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+.coltoggle:hover {
+  color: var(--ink);
+}
+.closed .coltoggle {
+  writing-mode: vertical-rl;
+  justify-content: flex-start;
+  height: 100%;
+  border-bottom: 0;
+}
+
+.fold {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.fold > summary {
+  cursor: pointer;
+  padding: 0.6rem 0;
+  color: var(--muted);
+  font-weight: 700;
+}
+.call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+.call strong {
+  font: 700 3rem/1.1 var(--display);
+}
+.call span {
+  font-size: var(--step-1);
+  font-weight: 500;
+}
+.says {
+  max-width: 62ch;
+  line-height: 1.6;
+}
+
+.watch {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.watch .row {
+  grid-template-columns: minmax(0, 1fr) 3.75rem 3.25rem;
+  gap: 0.6rem;
+  padding: 0.55rem 0.8rem;
+}
+.watch .who strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.watch .prob {
+  display: grid;
+  gap: 0.15rem;
+}
+.watch .prob small {
+  font: 400 var(--step--1)/1 var(--mono);
+}
+.spark {
+  width: 100%;
+  height: 1.5rem;
+}
+.spark polyline {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.2;
+}
+
+.chartbox {
+  min-height: 28rem;
+}
+.quote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.9rem;
+}
+.quote h2 {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--step-2);
+}
+.quote strong {
+  font: 700 var(--step-2)/1.2 var(--display);
+}
+.quote .seg {
+  margin-left: auto;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+.key::before {
+  content: '';
+  display: inline-block;
+  width: 1rem;
+  margin-right: 0.4rem;
+  vertical-align: middle;
+  border-top: 2px solid var(--ink);
+}
+.key.bench::before {
+  border-top: 2px dashed var(--dim);
+}
+.pricechart {
+  display: block;
+  width: 100%;
+  height: clamp(18rem, 52vh, 36rem);
+}
+.pricechart .line,
+.pricechart .gridline,
+.pricechart .cross {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.pricechart .line.stock {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.pricechart .line.bench {
+  stroke: var(--dim);
+  stroke-width: 1.2;
+  stroke-dasharray: 5 4;
+}
+.pricechart .gridline {
+  stroke: var(--rule);
+}
+.pricechart .cross {
+  stroke: var(--brand);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  margin: 0.75rem 0 0;
+  border-top: 1px solid var(--rule);
+}
+.stats div {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.stats dt {
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+.stats dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.waterfall {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.waterfall li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) 7rem;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.2rem 0;
+  font-size: var(--step--1);
+}
+.waterfall .num {
+  text-align: right;
+}
+.track {
+  position: relative;
+  height: 0.9rem;
+}
+.track i,
+.track b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.track b {
+  left: 50%;
+  width: 1px;
+  background: var(--rule-strong);
+}
+.track i.base {
+  background: var(--rule-strong);
+}
+.track i.pos {
+  background: var(--gain);
+}
+.track i.neg {
+  background: var(--loss);
+}
+.track i.band {
+  background: rgba(245, 245, 247, 0.28);
+}
+.track i.final {
+  background: var(--ink);
+}
+
+@media (max-width: 1180px) {
+  .layout,
+  .layout:has(> .rightcol.closed) {
+    --left: 16rem;
+    grid-template-columns: var(--left) minmax(0, 1fr);
+  }
+  .layout:has(> .leftcol.closed) {
+    --left: 3rem;
+  }
+  .rightcol {
+    grid-column: 1 / -1;
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .rightcol .evidence {
+    position: static;
+    max-height: none;
+  }
+  .rightcol.closed .coltoggle {
+    writing-mode: horizontal-tb;
+  }
+}
+@media (max-width: 760px) {
+  .layout,
+  .layout:has(> .leftcol.closed),
+  .layout:has(> .rightcol.closed) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .leftcol {
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .leftcol.closed .coltoggle {
+    writing-mode: horizontal-tb;
+  }
+  .pricechart {
+    height: 16rem;
+  }
+  .quote .seg {
+    margin-left: 0;
+  }
+  .waterfall li {
+    grid-template-columns: 7.5rem minmax(0, 1fr) 5.5rem;
+    gap: 0.5rem;
+  }
+}

@@ -146,7 +146,7 @@ Orange nodes run in the Rust core (each has a pure-Python fallback). Blue nodes 
 | Manages risk | Limits of 10% per stock, 25% per sector, 10% cash and 12% worst-case stress loss; Monte Carlo VaR/CVaR |
 | Explains simply | "In plain words" panel in English and Hindi, with browser text-to-speech |
 | Guardrails | Disclaimers on every screen and alert, paper trading only, no buy/sell language in alerts |
-| Live re-run with judge input | "Add to the feed" box, "Re-run analysis" button and a before/after "What moved this" panel |
+| Live re-run with judge input | "Add news" box, "Update forecasts" button and a "What changed since the last run" panel |
 
 ### Market shock scenarios
 
@@ -156,7 +156,7 @@ Orange nodes run in the Rust core (each has a pure-Python fallback). Blue nodes 
 | **Fake shock** (unverified fraud claim) | Held as unverified. The forecast does not move, and the reason is shown |
 | **Poisoned document** (hidden prompt injection) | Instruction removed, source demoted to untrusted, attack logged under "Attacks caught". Legitimate content in the same document still needs corroboration |
 
-The Shock Lab buttons use bundled fixtures. Externally supplied items follow the same path through the **Add to the feed** box.
+The Shock Lab buttons use bundled fixtures. Externally supplied items follow the same path through the **Add news** box.
 
 ## Getting started
 
