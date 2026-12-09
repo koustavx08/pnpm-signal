@@ -1,0 +1,184 @@
+/* Shared controls: buttons, inputs, chips, segmented control. */
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 2.75rem;
+  padding: 0 1.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #000;
+  font: 700 var(--step--1)/1 var(--display);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--ease),
+    background 0.2s;
+}
+.pill:hover {
+  background: #ff5230;
+  transform: translateY(-1px);
+}
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 500;
+  font-size: var(--step--1);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: #000;
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: 0;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--dim);
+}
+textarea {
+  resize: vertical;
+  font-size: var(--step-0);
+  line-height: 1.6;
+}
+select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) 55%,
+    calc(100% - 9px) 55%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 1.75rem;
+}
+button {
+  cursor: pointer;
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  padding: 0.55rem 0.9rem;
+  border-radius: 2px;
+  font-size: var(--step--1);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+button:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--panel-2);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+button.primary {
+  background: var(--brand);
+  color: #000;
+  border-color: var(--brand);
+  border-radius: 999px;
+  font-weight: 700;
+}
+button.primary:hover:not(:disabled) {
+  background: #ff5230;
+  border-color: #ff5230;
+}
+button.rerun {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+button.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.chip {
+  text-transform: none;
+  display: inline-block;
+  font-size: var(--step--1);
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: transparent;
+  margin: 0 0.25rem 0.15rem 0;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.chip.ok {
+  color: var(--gain);
+  border-color: var(--gain);
+}
+.chip.held {
+  color: var(--held);
+  border-color: var(--held);
+}
+.chip.metric {
+  color: var(--muted);
+  font-weight: 400;
+}
+.chip.cite {
+  cursor: pointer;
+  border-color: var(--brand);
+  color: var(--brand);
+  transition:
+    background var(--t-fast),
+    color var(--t-fast);
+}
+.chip.cite:hover {
+  background: rgba(255, 47, 0, 0.12);
+}
+.chip.cite.on {
+  background: var(--brand);
+  color: #000;
+}
+.linkchip {
+  cursor: pointer;
+}
+.seg {
+  display: inline-flex;
+}
+.seg button {
+  border-radius: 0;
+  padding: 0.3rem 0.75rem;
+}
+.seg button + button {
+  border-left: 0;
+}
+.seg button.on {
+  background: var(--ink);
+  color: #000;
+  border-color: var(--ink);
+}
+button:active:not(:disabled) {
+  translate: 0 1px;
+}
+.pill svg {
+  transition: translate 0.2s var(--ease);
+}
+.pill:hover svg {
+  translate: 3px 0;
+}

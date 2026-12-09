@@ -1,0 +1,28 @@
+/* Design tokens: colours, type, spacing, easing. */
+
+:root {
+  --ground: #000;
+  --panel: #0a0a0b;
+  --panel-2: #121214;
+  --rule: #2a2a2d;
+  --rule-strong: #4a4a4f;
+  --ink: #f5f5f7;
+  --muted: #a1a1a6;
+  --dim: #9d9da3;
+  --brand: #ff2f00;
+  --gain: #38d996;
+  --loss: #ff6b8b;
+  --held: #ffc247;
+  --focus: #ffffff;
+  --display: 'Martian Mono Variable', 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  --mono: 'JetBrains Mono', ui-monospace, Consolas, 'Nirmala UI', monospace;
+  --step--1: 0.75rem;
+  --step-0: 0.875rem;
+  --step-1: 1.0625rem;
+  --step-2: 1.375rem;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+  --t-fast: 0.15s;
+  --t-base: 0.24s;
+  --t-slow: 0.7s;
+}

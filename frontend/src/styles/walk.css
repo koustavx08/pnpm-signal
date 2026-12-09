@@ -1,0 +1,287 @@
+/* The pinned walk: accordion on the left, one phone on the right. */
+
+.walk {
+  display: none;
+}
+@media (min-width: 1000px) and (prefers-reduced-motion: no-preference) {
+  .walk {
+    display: block;
+    height: 620svh;
+  }
+}
+.walk-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  max-width: 90rem;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 0.4fr) minmax(0, 0.6fr);
+  border-inline: 1px solid var(--rule);
+}
+.walk-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 2.5rem 2rem 1.75rem 2.25rem;
+  border-right: 1px solid var(--rule);
+}
+.walk-tag {
+  margin: 0;
+  font-size: var(--step--1);
+  letter-spacing: 0.06em;
+}
+.walk-h {
+  margin: 1.1rem 0 1.5rem;
+  font: 500 clamp(1.6rem, 2.6vw, 2.5rem)/1.08 var(--display);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+.walk-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+.walk-steps li {
+  border-bottom: 1px solid var(--rule);
+}
+.walk-steps button {
+  display: grid;
+  grid-template-columns: 2.4rem 1fr;
+  width: 100%;
+  padding: 0.6rem 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: var(--dim);
+  letter-spacing: 0.05em;
+  transition: color var(--t-base);
+}
+.walk-steps button:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+}
+.walk-steps .n {
+  font-size: var(--step--1);
+}
+.walk-steps li.done button {
+  color: var(--muted);
+}
+.walk-steps li.on button {
+  color: var(--ink);
+}
+.walk-steps li.on .n {
+  color: var(--brand);
+}
+.walk-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.55s var(--ease);
+}
+.walk-steps li.on .walk-more {
+  grid-template-rows: 1fr;
+}
+.walk-more > div {
+  overflow: hidden;
+  min-height: 0;
+  padding-left: 2.4rem;
+}
+.walk-more p {
+  margin: 0 0 0.6rem;
+  max-width: 34ch;
+  color: var(--muted);
+  font-size: var(--step--1);
+  line-height: 1.7;
+}
+.walk-line {
+  display: block;
+  height: 1px;
+  width: 3.5rem;
+  margin-bottom: 0.9rem;
+  background: var(--brand);
+  transform-origin: left;
+}
+.walk-cta {
+  display: inline-flex;
+  align-items: center;
+  margin-top: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: var(--step--1);
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  cursor: pointer;
+  min-height: 2rem;
+}
+.walk-cta:hover:not(:disabled) {
+  background: none;
+  color: var(--brand);
+}
+.walk-view {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+.walk-meta {
+  position: absolute;
+  top: 1.4rem;
+  left: 2rem;
+  right: 2rem;
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--step--1);
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.walk-phone {
+  position: relative;
+  width: min(21rem, 100%);
+  height: min(calc(100svh - 7rem), 41rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0.9rem 1.1rem 1.1rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2.5rem;
+  background: #050505;
+  box-shadow:
+    0 0 0 6px #0b0b0c,
+    0 1.5rem 3rem rgba(0, 0, 0, 0.7);
+}
+.walk-phone::before {
+  content: '';
+  display: block;
+  flex: none;
+  width: 4.25rem;
+  height: 1.05rem;
+  margin: 0 auto 0.7rem;
+  border-radius: 999px;
+  background: #000;
+  border: 1px solid var(--rule);
+}
+.ps-bar {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.7rem;
+  font-size: var(--step--1);
+  letter-spacing: 0.05em;
+  color: var(--dim);
+}
+.ps-doc {
+  margin: 0;
+  font-size: var(--step--1);
+  line-height: 1.7;
+}
+.ps-stage {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--rule);
+  animation: m-blur 0.55s var(--ease) both;
+}
+.ps-big {
+  margin: 0;
+  font: 700 3.25rem/1 var(--display);
+  letter-spacing: -0.045em;
+}
+.ps-cap {
+  margin: 0.5rem 0 0;
+  font-size: var(--step--1);
+  letter-spacing: 0.05em;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.ps-hash {
+  margin: 0.4rem 0;
+  font: 500 var(--step--1)/1.6 var(--mono);
+  word-break: break-all;
+  color: var(--ink);
+}
+.ps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+  font-size: var(--step--1);
+  line-height: 1.6;
+}
+.ps-list b {
+  display: block;
+  letter-spacing: 0.06em;
+  color: var(--brand);
+}
+.ps-list b.up {
+  color: var(--gain);
+}
+.ps-dl {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+  font-size: var(--step--1);
+}
+.ps-dl div {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: 0.5rem;
+}
+.ps-dl dt {
+  color: var(--dim);
+  letter-spacing: 0.05em;
+}
+.ps-dl dd {
+  margin: 0;
+  font-weight: 700;
+}
+.qwrap {
+  position: relative;
+  display: block;
+  padding: 0.5rem 0.65rem;
+  margin: 0 -0.65rem;
+}
+.ps-doc mark.q {
+  background: none;
+  color: inherit;
+  animation: none;
+  transition: background var(--t-slow) var(--ease);
+}
+.qwrap.framed mark.q {
+  background: rgba(255, 47, 0, 0.22);
+}
+.qwrap .br {
+  border-color: var(--ink);
+  animation-delay: 0s;
+}
+.qwrap .br.brr {
+  border-color: var(--brand);
+}
+.bad {
+  display: block;
+  max-height: 6rem;
+  overflow: hidden;
+  margin-top: 0.4rem;
+  transition:
+    max-height 0.8s var(--ease),
+    opacity 0.5s,
+    filter 0.5s,
+    margin 0.8s var(--ease);
+}
+.bad.flag {
+  background: var(--brand);
+  color: #000;
+  padding: 0.15rem 0.4rem;
+}
+.bad.gone {
+  max-height: 0;
+  opacity: 0;
+  filter: blur(6px);
+  margin-top: 0;
+}
+.walk-bars {
+  margin: 0;
+}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** One place for the motion vocabulary; mirrored as CSS custom properties in styles.css. */
+/** One place for the motion vocabulary; mirrored as CSS custom properties in styles/tokens.css. */
 export const MOTION = { fast: 150, base: 240, slow: 700, ease: 'cubic-bezier(0.16, 1, 0.3, 1)' } as const
 
 export const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
