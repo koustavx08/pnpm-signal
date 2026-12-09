@@ -36,6 +36,7 @@ export type Thesis = {
   citation_accuracy: number
   reasoning?: string
   rounds?: number
+  engine?: 'ai' | 'rules'
 }
 export type Stress = { scenario: string; portfolio_loss: number }
 export type Portfolio = {
@@ -47,7 +48,18 @@ export type Portfolio = {
   checks: Record<string, boolean>
   compliant: boolean
   scaled_down_by: number
-  monte_carlo: { paths?: number; var95?: number; cvar95?: number; var99?: number; p_breach?: number; limit?: number; engine?: string }
+  monte_carlo: {
+    paths?: number
+    var95?: number
+    cvar95?: number
+    var99?: number
+    p_breach?: number
+    limit?: number
+    engine?: string
+    mdd_median?: number
+    mdd95?: number
+    p_mdd_breach?: number
+  }
   notes: string[]
   disclaimer: string
 }
@@ -77,10 +89,34 @@ export type IngestResult = {
   held: { fact: Fact; reason: string }[]
   dropped: { fact: Fact; reason: string }[]
 }
-export type Doc = { doc_id: string; source: string; tier: number; title: string; text: string; content_hash: string; entry_hash: string; tainted: boolean }
-export type LedgerRow = { doc_id: string; source: string; tier: number; title: string; tainted: boolean; entry_hash: string; preview: string }
+export type Doc = {
+  doc_id: string
+  source: string
+  tier: number
+  title: string
+  text: string
+  content_hash: string
+  entry_hash: string
+  tainted: boolean
+}
+export type LedgerRow = {
+  doc_id: string
+  source: string
+  tier: number
+  title: string
+  tainted: boolean
+  entry_hash: string
+  preview: string
+}
 export type Anchor = { height: number; head_hash: string; merkle_root: string; ts: string }
-export type Proof = { doc_id: string; entry_hash: string; index: number; path: { hash: string; side: string }[]; root: string; valid: boolean }
+export type Proof = {
+  doc_id: string
+  entry_hash: string
+  index: number
+  path: { hash: string; side: string }[]
+  root: string
+  valid: boolean
+}
 export type Alert = {
   id: number
   ts: string
@@ -98,7 +134,17 @@ export type Alert = {
   data_source: string
   disclaimer: string
 }
-export type Health = { ok: boolean; data_source: string; watching: boolean; docs: number; native?: string | null; llm?: string }
+export type Health = {
+  ok: boolean
+  data_source: string
+  watching: boolean
+  docs: number
+  native?: string | null
+  llm?: string
+  llm_last_model?: string | null
+  llm_fallbacks?: number
+  prewarmed?: boolean
+}
 
 export type NewsRefresh = {
   mode: 'live' | 'cache' | 'none'

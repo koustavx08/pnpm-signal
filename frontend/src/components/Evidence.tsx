@@ -5,15 +5,19 @@ import type { Claim, Doc, Thesis, VerifiedClaim } from '../types'
 type Props = { cited: Claim | null; thesis: Thesis | undefined }
 
 export default function Evidence({ cited, thesis }: Props) {
-  const [doc, setDoc] = useState<Doc | null>(null)
-  const [err, setErr] = useState('')
+  const [loaded, setLoaded] = useState<{ id: string; doc?: Doc; err?: string } | null>(null)
+  const current = cited && loaded?.id === cited.doc_id ? loaded : null // derived: a stale result for another citation is simply ignored
+  const doc = current?.doc ?? null
+  const err = current?.err ?? ''
   const mark = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    setDoc(null)
-    setErr('')
     if (!cited) return
-    api.doc(cited.doc_id).then(setDoc).catch((e: Error) => setErr(e.message))
+    const id = cited.doc_id
+    api
+      .doc(id)
+      .then((d) => setLoaded({ id, doc: d }))
+      .catch((e: Error) => setLoaded({ id, err: e.message }))
   }, [cited])
 
   const vc: VerifiedClaim | undefined = cited
@@ -57,7 +61,7 @@ export default function Evidence({ cited, thesis }: Props) {
                 : `Not verified: ${vc.detail || vc.status.replace(/_/g, ' ')}.`}
             </p>
           )}
-          <div className="doc" tabIndex={0}>
+          <div className="doc" tabIndex={0} role="region" aria-label="Source text">
             {vc && vc.start !== null && vc.end !== null ? (
               <>
                 {doc.text.slice(0, vc.start)}

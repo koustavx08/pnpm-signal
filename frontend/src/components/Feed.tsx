@@ -12,7 +12,7 @@ const SHOCKS = [
 
 export default function Feed({ busy, onIngested, onRerun, last }: Props) {
   const [source, setSource] = useState('')
-  const [tier, setTier] = useState('MAJOR_NEWS')
+  const [tier, setTier] = useState('AUTO')
   const [text, setText] = useState('')
   const [err, setErr] = useState('')
   const [sending, setSending] = useState(false)
@@ -69,7 +69,11 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
       <button type="button" className="secondary" disabled={sending || busy} onClick={refreshNews}>
         {sending ? 'Fetching…' : 'Fetch latest news and filings'}
       </button>
-      {newsMsg && <p className="muted small" role="status">{newsMsg}</p>}
+      {newsMsg && (
+        <p className="muted small" role="status">
+          {newsMsg}
+        </p>
+      )}
       <form onSubmit={submit} className="stack">
         <label>
           Source
@@ -78,6 +82,7 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
         <label>
           Source type
           <select value={tier} onChange={(e) => setTier(e.target.value)}>
+            <option value="AUTO">Auto-detect from source</option>
             <option value="EXCHANGE">Exchange or regulator</option>
             <option value="MAJOR_NEWS">Major news</option>
             <option value="AGGREGATOR">Blog or aggregator</option>
@@ -86,13 +91,22 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
         </label>
         <label>
           Text
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="Paste a headline, filing excerpt or message" />
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={5}
+            placeholder="Paste a headline, filing excerpt or message"
+          />
         </label>
         <button className="primary" disabled={sending || text.trim().length < 10}>
           {sending ? 'Checking…' : 'Add and check'}
         </button>
       </form>
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && (
+        <p className="error" role="alert">
+          {err}
+        </p>
+      )}
 
       <h2>Try a market shock</h2>
       <ul className="shocks">
@@ -126,7 +140,9 @@ function IngestSummary({ r }: { r: IngestResult }) {
         </p>
       )}
       <ul className="plain">
-        {r.accepted.length > 0 && <li className="ok">Accepted: {r.accepted.map((f) => `${f.entity} (${f.event_type.replace('_', ' ')})`).join(', ')}</li>}
+        {r.accepted.length > 0 && (
+          <li className="ok">Accepted: {r.accepted.map((f) => `${f.entity} (${f.event_type.replace('_', ' ')})`).join(', ')}</li>
+        )}
         {r.held.map((h, i) => (
           <li key={i} className="held-text">
             Held: {h.reason}
