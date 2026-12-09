@@ -2,6 +2,7 @@
 
 Usage: python scripts/train_model.py [out_path]
 """
+
 import json
 import sys
 

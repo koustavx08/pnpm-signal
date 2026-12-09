@@ -3,6 +3,7 @@
 Every document that any agent may cite lives here, with a content hash and a
 chain hash linking it to the previous entry. Tampering is detectable.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -68,8 +69,17 @@ class Ledger:
     @staticmethod
     def _row(r) -> Document:
         return Document(
-            doc_id=r[1], source=r[2], url=r[3], tier=Tier(r[4]), title=r[5], text=r[6],
-            raw_hash=r[7], content_hash=r[8], prev_hash=r[9], entry_hash=r[10], tainted=bool(r[11]),
+            doc_id=r[1],
+            source=r[2],
+            url=r[3],
+            tier=Tier(r[4]),
+            title=r[5],
+            text=r[6],
+            raw_hash=r[7],
+            content_hash=r[8],
+            prev_hash=r[9],
+            entry_hash=r[10],
+            tainted=bool(r[11]),
         )
 
     def get(self, doc_id: str) -> Document | None:
@@ -88,8 +98,11 @@ class Ledger:
         for i, d in enumerate(docs):
             if d.doc_id == doc_id:
                 return {
-                    "doc_id": doc_id, "entry_hash": d.entry_hash, "index": i,
-                    "path": merkle.proof([x.entry_hash for x in docs], i), "root": merkle.root([x.entry_hash for x in docs]),
+                    "doc_id": doc_id,
+                    "entry_hash": d.entry_hash,
+                    "index": i,
+                    "path": merkle.proof([x.entry_hash for x in docs], i),
+                    "root": merkle.root([x.entry_hash for x in docs]),
                 }
         return None
 

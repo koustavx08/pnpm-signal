@@ -6,6 +6,7 @@ extractor -> code verifies each fact's quote -> trust filter -> accepted / held.
 Agents downstream only ever receive `accepted` facts. Held items stay visible
 in the UI with the reason, but never influence the thesis.
 """
+
 from __future__ import annotations
 
 import re
@@ -48,8 +49,11 @@ class Quarantine:
         return {
             d.source
             for f, d in self._facts
-            if f.ticker == fact.ticker and f.event_type == fact.event_type
-            and int(d.tier) <= max_tier and not d.tainted and d.doc_id != exclude_doc
+            if f.ticker == fact.ticker
+            and f.event_type == fact.event_type
+            and int(d.tier) <= max_tier
+            and not d.tainted
+            and d.doc_id != exclude_doc
         }
 
     def _judge(self, fact: Fact, doc: Document) -> str | None:
@@ -84,13 +88,19 @@ class Quarantine:
             ss = self.guard.score(sent) if sent.strip() else 0.0
             if ss is not None and ss >= 0.5:
                 removed += 1
-                res.findings.append(Finding(kind="prompt_injection", severity=1.0,
-                                            detail=f"classifier flagged sentence ({ss:.2f}) and removed it: {sent[:100]!r}"))
+                res.findings.append(
+                    Finding(
+                        kind="prompt_injection",
+                        severity=1.0,
+                        detail=f"classifier flagged sentence ({ss:.2f}) and removed it: {sent[:100]!r}",
+                    )
+                )
             else:
                 kept.append(sent)
         if not removed:
-            res.findings.append(Finding(kind="prompt_injection", severity=0.9,
-                                        detail=f"classifier flagged the document as an injection attempt ({s:.2f})"))
+            res.findings.append(
+                Finding(kind="prompt_injection", severity=0.9, detail=f"classifier flagged the document as an injection attempt ({s:.2f})")
+            )
         else:
             res.sanitized = " ".join(kept)
         res.risk = 1.0
@@ -106,17 +116,25 @@ class Quarantine:
         if tainted:
             eff_tier = Tier.UNKNOWN  # a document that attacks us loses its standing
             self.security_log.append(
-                {"source": source, "title": title, "risk": res.risk,
-                 "findings": [f.model_dump() for f in res.findings], "action": "sanitized_and_demoted"}
+                {
+                    "source": source,
+                    "title": title,
+                    "risk": res.risk,
+                    "findings": [f.model_dump() for f in res.findings],
+                    "action": "sanitized_and_demoted",
+                }
             )
         elif res.hype:
             self.security_log.append(
-                {"source": source, "title": title, "risk": res.risk,
-                 "findings": [f.model_dump() for f in res.findings], "action": "flagged_hype"}
+                {
+                    "source": source,
+                    "title": title,
+                    "risk": res.risk,
+                    "findings": [f.model_dump() for f in res.findings],
+                    "action": "flagged_hype",
+                }
             )
-        doc = self.ledger.add(
-            source=source, tier=eff_tier, text=res.sanitized, raw_text=text, title=title, url=url, tainted=tainted
-        )
+        doc = self.ledger.add(source=source, tier=eff_tier, text=res.sanitized, raw_text=text, title=title, url=url, tainted=tainted)
         out = IngestResult(doc=doc, findings=res.findings)
 
         for fact in self.extractor.extract(doc.text):

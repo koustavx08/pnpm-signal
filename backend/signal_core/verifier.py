@@ -5,6 +5,7 @@ A claim survives only if its quote really appears in the cited document
 present in the quote. Offsets are returned so the UI can highlight the passage.
 An optional entailment check (NLI model or separate LLM) can be layered on top.
 """
+
 from __future__ import annotations
 
 import re
@@ -15,12 +16,16 @@ from .ledger import Ledger
 from .models import Claim, VerifiedClaim
 
 _QUOTES = {
-    "‘": "'", "’": "'", "“": '"', "”": '"',
-    "–": "-", "—": "-", "−": "-", " ": " ",
+    "‘": "'",
+    "’": "'",
+    "“": '"',
+    "”": '"',
+    "–": "-",
+    "—": "-",
+    "−": "-",
+    " ": " ",
 }
-INVISIBLE = {"​", "‌", "‍", "⁠", "﻿", "­"} | {
-    chr(c) for c in list(range(0x202A, 0x202F)) + list(range(0x2066, 0x206A))
-}
+INVISIBLE = {"​", "‌", "‍", "⁠", "﻿", "­"} | {chr(c) for c in list(range(0x202A, 0x202F)) + list(range(0x2066, 0x206A))}
 
 _NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
@@ -132,12 +137,24 @@ def verify_claim(claim: Claim, ledger: Ledger, entails: Entails | None = None) -
     missing = numbers(claim.text) - numbers(claim.quote)
     if missing:
         return VerifiedClaim(
-            claim=claim, status="number_mismatch", ok=False, start=start, end=end, match=kind, score=score,
+            claim=claim,
+            status="number_mismatch",
+            ok=False,
+            start=start,
+            end=end,
+            match=kind,
+            score=score,
             detail=f"numbers not supported by quote: {sorted(missing)}",
         )
     if entails is not None and not entails(claim.text, claim.quote):
         return VerifiedClaim(
-            claim=claim, status="not_entailed", ok=False, start=start, end=end, match=kind, score=score,
+            claim=claim,
+            status="not_entailed",
+            ok=False,
+            start=start,
+            end=end,
+            match=kind,
+            score=score,
             detail="quote exists but does not support the claim",
         )
     return VerifiedClaim(claim=claim, status="verified", ok=True, start=start, end=end, match=kind, score=score)

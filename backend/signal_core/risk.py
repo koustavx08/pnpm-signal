@@ -3,6 +3,7 @@
 The LLM never touches this module. Forecast probabilities go in; weights that
 provably satisfy the limits come out. Paper trading only.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -101,7 +102,8 @@ def build_portfolio(cands: list[Candidate], lim: Limits = Limits(), sector_of=No
     betas = {c.ticker: c.beta for c in cands}
     raw = {
         c.ticker: (c.probability - 0.5) / max(c.vol, 0.05)  # edge per unit of risk
-        for c in cands if c.probability >= 0.5 + lim.min_edge
+        for c in cands
+        if c.probability >= 0.5 + lim.min_edge
     }
     w = _cap_allocate(raw, lim, sector_of)
     notes: list[str] = []
@@ -114,7 +116,9 @@ def build_portfolio(cands: list[Candidate], lim: Limits = Limits(), sector_of=No
     if worst < -lim.max_stress_loss:
         scale = lim.max_stress_loss / -worst
         w = {k: v * scale for k, v in w.items()}
-        notes.append(f"De-risked by {1 - scale:.0%} so the worst stress scenario stays within the {lim.max_stress_loss:.0%} drawdown limit.")
+        notes.append(
+            f"De-risked by {1 - scale:.0%} so the worst stress scenario stays within the {lim.max_stress_loss:.0%} drawdown limit."
+        )
         stress = stress_test(w, betas, sector_of)
         worst = min(s.portfolio_loss for s in stress)
 
@@ -130,8 +134,14 @@ def build_portfolio(cands: list[Candidate], lim: Limits = Limits(), sector_of=No
         "drawdown_limit": worst >= -lim.max_stress_loss - 1e-9,
     }
     return PortfolioReport(
-        weights={k: round(v, 4) for k, v in w.items()}, cash=round(1 - invested, 4),
-        sector_exposure={k: round(v, 4) for k, v in exposure.items()}, stress=stress,
-        worst_case=round(worst, 4), checks=checks, compliant=all(checks.values()),
-        scaled_down_by=round(scale, 4), monte_carlo=mc, notes=notes,
+        weights={k: round(v, 4) for k, v in w.items()},
+        cash=round(1 - invested, 4),
+        sector_exposure={k: round(v, 4) for k, v in exposure.items()},
+        stress=stress,
+        worst_case=round(worst, 4),
+        checks=checks,
+        compliant=all(checks.values()),
+        scaled_down_by=round(scale, 4),
+        monte_carlo=mc,
+        notes=notes,
     )

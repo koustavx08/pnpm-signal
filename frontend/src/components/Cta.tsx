@@ -1,5 +1,5 @@
 import { useScramble } from '../motion'
-import { Roundel } from './Hero'
+import { Roundel } from './Roundel'
 
 const TEXT = 'OPEN THE DESK.\nCHECK EVERY SOURCE.'
 

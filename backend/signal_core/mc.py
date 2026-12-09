@@ -5,6 +5,7 @@ shock, all normal and independent. Reports Value-at-Risk and expected shortfall 
 loss fractions of the portfolio, plus the probability of breaching the drawdown limit.
 Simple on purpose: it complements the named stress scenarios, it does not replace them.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -33,8 +34,18 @@ def _numpy_sim(w, beta, idio, sec, n_sec, market_vol, sector_vol, horizon, paths
     r = np.sort(r)
     q = lambda p: r[min(int(len(r) * p), len(r) - 1)]  # noqa: E731
     tail = lambda p: float(r[: max(1, int(len(r) * p))].mean())  # noqa: E731
-    return {"paths": len(r), "mean": mean, "std": std, "var95": float(-q(0.05)), "var99": float(-q(0.01)),
-            "cvar95": -tail(0.05), "cvar99": -tail(0.01), "worst": float(-r[0]), "p_breach": breach, "limit": limit}
+    return {
+        "paths": len(r),
+        "mean": mean,
+        "std": std,
+        "var95": float(-q(0.05)),
+        "var99": float(-q(0.01)),
+        "cvar95": -tail(0.05),
+        "cvar99": -tail(0.01),
+        "worst": float(-r[0]),
+        "p_breach": breach,
+        "limit": limit,
+    }
 
 
 def drawdown_sim(w, beta, idio, sec, n_sec, market_vol, sector_vol, horizon, limit, paths=20_000, seed=7) -> dict:
@@ -51,9 +62,20 @@ def drawdown_sim(w, beta, idio, sec, n_sec, market_vol, sector_vol, horizon, lim
     return {"mdd_median": float(np.median(mdd)), "mdd95": float(np.quantile(mdd, 0.95)), "p_mdd_breach": float((mdd > limit).mean())}
 
 
-def simulate(weights: dict[str, float], betas: dict[str, float], vols: dict[str, float], sector_of, *,
-             paths: int = 100_000, seed: int = 42, limit: float = 0.12, horizon_days: int = 20,
-             market_vol: float = 0.16, sector_vol: float = 0.10, force_python: bool = False) -> dict:
+def simulate(
+    weights: dict[str, float],
+    betas: dict[str, float],
+    vols: dict[str, float],
+    sector_of,
+    *,
+    paths: int = 100_000,
+    seed: int = 42,
+    limit: float = 0.12,
+    horizon_days: int = 20,
+    market_vol: float = 0.16,
+    sector_vol: float = 0.10,
+    force_python: bool = False,
+) -> dict:
     tickers = [t for t, x in weights.items() if x > 0]
     if not tickers:
         return {}
@@ -62,10 +84,20 @@ def simulate(weights: dict[str, float], betas: dict[str, float], vols: dict[str,
     w = [weights[t] for t in tickers]
     b = [betas.get(t, 1.0) for t in tickers]
     # idiosyncratic vol = what is left of total vol after the market factor (never below 30% of total)
-    idio = [max((vols.get(t, 0.3) ** 2 - (bt * market_vol) ** 2), (0.3 * vols.get(t, 0.3)) ** 2) ** 0.5
-            for t, bt in zip(tickers, b)]
-    params = dict(weights=w, betas=b, idio_vol=idio, sector=sec, n_sectors=len(sectors), market_vol=market_vol,
-                  sector_vol=sector_vol, horizon_days=horizon_days, paths=paths, seed=seed, limit=limit)
+    idio = [max((vols.get(t, 0.3) ** 2 - (bt * market_vol) ** 2), (0.3 * vols.get(t, 0.3)) ** 2) ** 0.5 for t, bt in zip(tickers, b)]
+    params = {
+        "weights": w,
+        "betas": b,
+        "idio_vol": idio,
+        "sector": sec,
+        "n_sectors": len(sectors),
+        "market_vol": market_vol,
+        "sector_vol": sector_vol,
+        "horizon_days": horizon_days,
+        "paths": paths,
+        "seed": seed,
+        "limit": limit,
+    }
     if native.available() and not force_python:
         res = native.monte_carlo(params)
         res["engine"] = "rust"

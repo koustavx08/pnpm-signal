@@ -5,6 +5,7 @@ Everything fetched is untrusted text: it goes through scanner -> ledger -> extra
 Trust tier comes from the item's real publisher domain, never from anything the item says about itself.
 Falls back to the last cached fetch if the network is down.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -30,9 +31,24 @@ MAX_BYTES = 2_000_000
 CACHE = Path(__file__).resolve().parents[1] / ".cache" / "news.json"
 
 TIER1 = {"rbi.org.in", "sebi.gov.in", "nseindia.com", "bseindia.com", "pib.gov.in", "mca.gov.in"}
-TIER2 = {"reuters.com", "bloomberg.com", "economictimes.indiatimes.com", "livemint.com", "business-standard.com",
-         "thehindu.com", "thehindubusinessline.com", "moneycontrol.com", "financialexpress.com", "ndtvprofit.com",
-         "cnbctv18.com", "ft.com", "wsj.com", "indianexpress.com", "timesofindia.indiatimes.com", "hindustantimes.com"}
+TIER2 = {
+    "reuters.com",
+    "bloomberg.com",
+    "economictimes.indiatimes.com",
+    "livemint.com",
+    "business-standard.com",
+    "thehindu.com",
+    "thehindubusinessline.com",
+    "moneycontrol.com",
+    "financialexpress.com",
+    "ndtvprofit.com",
+    "cnbctv18.com",
+    "ft.com",
+    "wsj.com",
+    "indianexpress.com",
+    "timesofindia.indiatimes.com",
+    "hindustantimes.com",
+}
 TIER3 = {"news.google.com", "finance.yahoo.com", "investing.com", "marketscreener.com", "tradingview.com"}
 TIER4 = {"twitter.com", "x.com", "reddit.com", "t.me", "telegram.me", "facebook.com", "youtube.com", "stocktwits.com"}
 
@@ -59,7 +75,7 @@ def tier_for(dom: str) -> Tier:
 
 @dataclass
 class NewsItem:
-    source: str      # publisher domain
+    source: str  # publisher domain
     tier: int
     title: str
     text: str
@@ -91,7 +107,8 @@ def parse_rss(xml_bytes: bytes, default_source: str) -> list[NewsItem]:
         title = _clean(it.findtext("title") or "")
         link = (it.findtext("link") or "").strip()
         src_el = it.find("source")
-        pub_dom = domain(src_el.get("url")) if src_el is not None and src_el.get("url") else domain(link) or default_source
+        src_url = src_el.get("url") if src_el is not None else None
+        pub_dom = domain(src_url) if src_url else domain(link) or default_source
         if default_source != "news.google.com":
             pub_dom = default_source
         else:

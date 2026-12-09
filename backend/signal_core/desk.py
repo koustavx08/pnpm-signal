@@ -3,6 +3,7 @@
 `ingest()` adds a feed item (what judges do live). `analyze()` re-runs everything
 and returns what changed versus the previous run, so the UI can show "what moved and why".
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -68,8 +69,17 @@ class Desk:
         res = self.quarantine.ingest(source=source, tier=tier, text=text, title=title, url=url)
         self.accepted.extend(res.accepted)
         for h in [*res.held, *res.dropped]:
-            self.held.append({"doc_id": res.doc.doc_id, "source": res.doc.source, "tier": int(res.doc.tier),
-                              "ticker": h.fact.ticker, "event": h.fact.event_type, "text": h.fact.summary, "reason": h.reason})
+            self.held.append(
+                {
+                    "doc_id": res.doc.doc_id,
+                    "source": res.doc.source,
+                    "tier": int(res.doc.tier),
+                    "ticker": h.fact.ticker,
+                    "event": h.fact.event_type,
+                    "text": h.fact.summary,
+                    "reason": h.reason,
+                }
+            )
         self._promote()
         return res
 
@@ -78,10 +88,17 @@ class Desk:
         still = []
         for h in self.held:
             doc = self.ledger.get(h["doc_id"])
-            fact = next((f for f in self.quarantine_facts()
-                         if f.doc_id == h["doc_id"] and f.event_type == h["event"] and f.ticker == h["ticker"]), None)
-            if doc and fact and fact not in self.accepted and not h["reason"].startswith("extractor") \
-                    and self.quarantine._judge(fact, doc) is None:
+            fact = next(
+                (f for f in self.quarantine_facts() if f.doc_id == h["doc_id"] and f.event_type == h["event"] and f.ticker == h["ticker"]),
+                None,
+            )
+            if (
+                doc
+                and fact
+                and fact not in self.accepted
+                and not h["reason"].startswith("extractor")
+                and self.quarantine._judge(fact, doc) is None
+            ):
                 self.accepted.append(fact)
             else:
                 still.append(h)
@@ -109,8 +126,12 @@ class Desk:
             if ml is not None:
                 prior = ml
         facts = self.facts_for(ticker)
-        key = hashlib.sha1(repr((round(prior, 3), [(m.name, round(m.value, 3)) for m in ms],
-                                 sorted((f.doc_id, f.event_type, f.quote) for f in facts))).encode(), usedforsecurity=False).hexdigest()
+        key = hashlib.sha1(
+            repr(
+                (round(prior, 3), [(m.name, round(m.value, 3)) for m in ms], sorted((f.doc_id, f.event_type, f.quote) for f in facts))
+            ).encode(),
+            usedforsecurity=False,
+        ).hexdigest()
         vol = next((m.value for m in ms if m.name == "annual_vol"), 0.3)
         return ms, prior, facts, key, vol
 
@@ -137,8 +158,7 @@ class Desk:
         self._cache[ticker] = (key, th, vol)
         return th, vol
 
-    def analyze(self, prices: dict[str, pd.Series], index: pd.Series, source: str = "yfinance",
-                deep: set[str] | None = None) -> Analysis:
+    def analyze(self, prices: dict[str, pd.Series], index: pd.Series, source: str = "yfinance", deep: set[str] | None = None) -> Analysis:
         """`deep` = tickers that get the (slow, rate-limited) AI debate; None means all of them. Everything else is
         debated by the free deterministic agents. An AI result already cached for unchanged evidence is kept."""
         theses: dict[str, Thesis] = {}
@@ -171,11 +191,25 @@ class Desk:
             prev = self._last.get(t)
             if prev is None or abs(th.probability - prev.probability) >= 0.005:
                 why = [a.text for a in th.accepted_arguments if a.claims]
-                changes.append(Change(ticker=t, before=prev.probability if prev else None, after=th.probability,
-                                      delta=round(th.probability - (prev.probability if prev else th.prior), 3), why=why[:3]))
+                changes.append(
+                    Change(
+                        ticker=t,
+                        before=prev.probability if prev else None,
+                        after=th.probability,
+                        delta=round(th.probability - (prev.probability if prev else th.prior), 3),
+                        why=why[:3],
+                    )
+                )
         self._last = theses
         ok, msg = self.ledger.verify_chain()
-        return Analysis(theses=theses, portfolio=portfolio, held=list(self.held),
-                        security_log=list(self.quarantine.security_log), changes=changes,
-                        ledger_ok=ok, ledger_msg=msg, data_source=source,
-                        model=(self.model.report | {"trusted": self.model.trusted}) if self.model else {})
+        return Analysis(
+            theses=theses,
+            portfolio=portfolio,
+            held=list(self.held),
+            security_log=list(self.quarantine.security_log),
+            changes=changes,
+            ledger_ok=ok,
+            ledger_msg=msg,
+            data_source=source,
+            model=(self.model.report | {"trusted": self.model.trusted}) if self.model else {},
+        )

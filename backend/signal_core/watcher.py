@@ -5,6 +5,7 @@ threshold, not a fixed percent) it re-runs the research desk for that stock and
 publishes a plain-language alert that cites verified evidence, or says plainly that
 none exists. Alerts are information, never buy/sell advice.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -42,8 +43,18 @@ class Alert(BaseModel):
 
 
 class PriceWatcher:
-    def __init__(self, source: PriceSource, desk: Desk, tickers: list[str], *, z_threshold: float = 2.0,
-                 min_move: float = 0.015, cooldown_s: float = 1800.0, escalate_z: float = 1.0, interval_s: float = 60.0):
+    def __init__(
+        self,
+        source: PriceSource,
+        desk: Desk,
+        tickers: list[str],
+        *,
+        z_threshold: float = 2.0,
+        min_move: float = 0.015,
+        cooldown_s: float = 1800.0,
+        escalate_z: float = 1.0,
+        interval_s: float = 60.0,
+    ):
         self.source, self.desk, self.tickers = source, desk, tickers
         self.z_threshold, self.min_move, self.cooldown_s = z_threshold, min_move, cooldown_s
         self.escalate_z, self.interval_s = escalate_z, interval_s
@@ -88,11 +99,20 @@ class PriceWatcher:
             ev = [f"{a.text[:140]} [{a.claims[0].doc_id}]" for a in th.accepted_arguments if a.claims][:2]
             held_n = sum(1 for h in self.desk.held if h["ticker"] == t)
             alert = Alert(
-                id=next(self._ids), ts=datetime.now(UTC).isoformat(timespec="seconds"), ticker=t,
-                name=NAME_OF.get(t, t), kind="drop" if move < 0 else "rise", move=round(move, 4), z=round(z, 2),
-                price=round(q.price, 2), summary=self._explain(t, move, z, ev, held_n, th.probability),
-                probability=th.probability, direction=th.direction, evidence=ev,
-                unverified_ignored=held_n, data_source=q.source,
+                id=next(self._ids),
+                ts=datetime.now(UTC).isoformat(timespec="seconds"),
+                ticker=t,
+                name=NAME_OF.get(t, t),
+                kind="drop" if move < 0 else "rise",
+                move=round(move, 4),
+                z=round(z, 2),
+                price=round(q.price, 2),
+                summary=self._explain(t, move, z, ev, held_n, th.probability),
+                probability=th.probability,
+                direction=th.direction,
+                evidence=ev,
+                unverified_ignored=held_n,
+                data_source=q.source,
             )
             self.alerts.append(alert)
             out.append(alert)

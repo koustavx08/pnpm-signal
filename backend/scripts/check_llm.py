@@ -3,6 +3,7 @@
 Reads NVIDIA_API_KEY / LLM_MODEL / LLM_BASE_URL from the environment or backend/.env.
 Never prints the key.
 """
+
 import sys
 from pathlib import Path
 

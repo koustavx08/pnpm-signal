@@ -250,20 +250,20 @@ Interactive OpenAPI docs are served at `/docs` while the backend is running.
 
 ```bash
 cd backend
-python -m pytest -q          # 144 tests with the Rust core and verifier built
+python -m pytest -q          # 150 tests with the Rust core and verifier built
 cd ../rust/signal_native
 cargo test                   # 4 Rust unit tests
 ```
 
-Without the Rust build, 132 tests pass and 12 are skipped (8 Rust/Python parity tests and 4 verifier CLI tests).
+Without the Rust build, 138 tests pass and 12 are skipped (8 Rust/Python parity tests and 4 verifier CLI tests).
 
 The suite covers the ledger and Merkle proofs, the citation verifier, the scanner (including polite indirect injections), all three shock scenarios end to end, the risk limits, the LLM layer against mocked LLM responses (including a model that obeys an injection and invents a fact), Rust/Python parity on randomized inputs, and tamper detection by the standalone verifier.
 
 ## Code quality and security
 
-- **Frontend:** `cd frontend && npm run check` runs Prettier, ESLint (React hooks and jsx-a11y rules), the type-check and the build. `npm run format` and `npm run lint:fix` apply fixes.
-- **Backend:** `cd backend && pip install -r requirements-dev.txt && ruff check . && pytest -q`.
-- **CI:** `.github/workflows/ci.yml` runs all of the above plus `npm audit`.
+- **Frontend:** `cd frontend && npm run check` runs Prettier, ESLint (React hooks and jsx-a11y rules), the type-check, the build and the Vitest suite, which includes axe accessibility checks of the landing page and every desk view. `npm run test:coverage` reports coverage; `npm run format` and `npm run lint:fix` apply fixes. Styles live in `frontend/src/styles/`, one file per feature.
+- **Backend:** `cd backend && pip install -r requirements-dev.txt && ruff check . && ruff format --check . && mypy && pytest -q --cov=signal_core --cov-fail-under=85`.
+- **CI:** `.github/workflows/ci.yml` runs all of the above plus `pip-audit` and `npm audit`; CodeQL and Dependabot are configured. See [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 - **HTTP hardening:** same-origin CORS by default, size caps on ingest and ticker lists, a per-client rate limit on endpoints that cost LLM calls, a strict Content-Security-Policy and other security headers, and a non-root container.
 - **Not covered:** there is no authentication. Anyone who can reach a public deployment can use the API (within the rate limit), so keep the NVIDIA key quota in mind.
 
@@ -322,7 +322,11 @@ Free hosting tiers sleep when idle, so open the URL once before a demo. The Dock
 ```
 backend/
   signal_core/        Core package
-    api.py              FastAPI app, live forecast log, static file serving
+    api.py              Routes and app wiring
+    service.py          Analysis (with synthetic fallback and forecast log) and news ingestion
+    schemas.py          Request bodies with size caps
+    security.py         Security headers and per-client rate limiter
+    shocks.py           Shock Lab fixtures
     desk.py             Orchestrates the research pipeline
     scanner.py          Injection scanning
     quarantine.py       Quarantine pipeline and corroboration rules

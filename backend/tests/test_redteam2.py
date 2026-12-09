@@ -1,5 +1,6 @@
 """Second red-team corpus (scripts/redteam_live.py): polite, multilingual, homoglyph and disguised injections,
 fake fraud wordings, and differently-worded real rate shocks."""
+
 import sys
 from pathlib import Path
 

@@ -3,7 +3,8 @@ import { WATCHLIST, api } from './api'
 import Alerts from './components/Alerts'
 import Evidence from './components/Evidence'
 import Feed from './components/Feed'
-import Hero, { Roundel } from './components/Hero'
+import Hero from './components/Hero'
+import { Roundel } from './components/Roundel'
 import Pipeline, { Curtain } from './components/Pipeline'
 import Walk from './components/Walk'
 import Parts from './components/Parts'
@@ -100,7 +101,7 @@ export default function App() {
         </main>
       )}
       {onApp && (
-        <section id="desk" className="desk" aria-label="The research desk">
+        <div id="desk" className="desk">
           <nav className="appbar" aria-label="Site">
             <a href="/" onClick={go('/')} className="brand-link">
               <Roundel size={28} />
@@ -203,7 +204,7 @@ export default function App() {
 
             <Evidence cited={cited} thesis={analysis?.theses[selected]} />
           </main>
-        </section>
+        </div>
       )}
       <footer className="foot">
         <span>SIGNAL · PAPER TRADING ONLY · EDUCATION, NOT INVESTMENT ADVICE</span>

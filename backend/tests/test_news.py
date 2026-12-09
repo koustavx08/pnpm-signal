@@ -19,7 +19,7 @@ def test_google_news_item_parsed_with_real_publisher():
 
 
 def test_xml_entity_bombs_refused():
-    bomb = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><rss><channel><item><title>&a;&a;&a;&a;&a;&a;&a;&a;</title></item></channel></rss>'
+    bomb = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><rss><channel><item><title>&a;&a;&a;&a;&a;&a;&a;&a;</title></item></channel></rss>'  # noqa: E501
     assert parse_rss(bomb, "x.com") == []
 
 

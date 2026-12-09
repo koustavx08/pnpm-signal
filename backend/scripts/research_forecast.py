@@ -5,6 +5,7 @@ next 20 trading days (removes market-wide moves). Features: price/volume signals
 Evaluation: 5 expanding-window walk-forward folds, purged by the label horizon. Writes forecast_report.json.
     python scripts/research_forecast.py
 """
+
 import json
 import sys
 import warnings
@@ -92,8 +93,15 @@ def evaluate(df, cols, make):
         m.fit(tr[cols], tr["y"])
         p = np.clip(0.5 + 0.5 * (m.predict_proba(te[cols])[:, 1] - 0.5), 0.35, 0.65)
         y = te["y"].to_numpy()
-        res.append({"n": len(te), "auc": float(roc_auc_score(y, p)), "brier": float(np.mean((p - y) ** 2)), "brier_const": float(np.mean((0.5 - y) ** 2)),
-                    "test_start": str(pd.Timestamp(test_dates[0]).date())})
+        res.append(
+            {
+                "n": len(te),
+                "auc": float(roc_auc_score(y, p)),
+                "brier": float(np.mean((p - y) ** 2)),
+                "brier_const": float(np.mean((0.5 - y) ** 2)),
+                "test_start": str(pd.Timestamp(test_dates[0]).date()),
+            }
+        )
     return res
 
 
@@ -104,31 +112,62 @@ def reliability(df, cols, make):
     m = make()
     m.fit(tr[cols], tr["y"])
     p = m.predict_proba(te[cols])[:, 1]
-    bins = pd.cut(p, [0, .45, .48, .5, .52, .55, 1])
-    t = pd.DataFrame({"p": p, "y": te["y"].to_numpy(), "b": bins}).groupby("b", observed=True).agg(n=("y", "size"), predicted=("p", "mean"), actual=("y", "mean"))
-    return [{"bin": str(i), "n": int(r.n), "predicted": round(float(r.predicted), 3), "actual": round(float(r.actual), 3)} for i, r in t.iterrows()]
+    bins = pd.cut(p, [0, 0.45, 0.48, 0.5, 0.52, 0.55, 1])
+    t = (
+        pd.DataFrame({"p": p, "y": te["y"].to_numpy(), "b": bins})
+        .groupby("b", observed=True)
+        .agg(n=("y", "size"), predicted=("p", "mean"), actual=("y", "mean"))
+    )
+    return [
+        {"bin": str(i), "n": int(r.n), "predicted": round(float(r.predicted), 3), "actual": round(float(r.actual), 3)}
+        for i, r in t.iterrows()
+    ]
 
 
 MODELS = {
     "logistic": lambda: Pipeline([("s", StandardScaler()), ("m", LogisticRegression(C=0.05, max_iter=1000))]),
-    "gradient_boosting": lambda: HistGradientBoostingClassifier(max_depth=3, learning_rate=0.03, max_iter=150, l2_regularization=5.0, random_state=0),
+    "gradient_boosting": lambda: HistGradientBoostingClassifier(
+        max_depth=3, learning_rate=0.03, max_iter=150, l2_regularization=5.0, random_state=0
+    ),
 }
 
 if __name__ == "__main__":
     raw = load()
     df, cols = build(raw)
     print(f"{df['ticker'].nunique()} stocks, {len(df)} weekly rows, {df['date'].min().date()} to {df['date'].max().date()}")
-    report = {"target": f"beats the median Nifty 50 stock over {H} trading days", "rows": len(df), "stocks": int(df["ticker"].nunique()), "models": {}}
+    report = {
+        "target": f"beats the median Nifty 50 stock over {H} trading days",
+        "rows": len(df),
+        "stocks": int(df["ticker"].nunique()),
+        "models": {},
+    }
     for name, mk in MODELS.items():
         fo = evaluate(df, cols, mk)
         aucs = [f["auc"] for f in fo]
         wins = sum(f["brier"] < f["brier_const"] for f in fo)
-        summary = {"folds": fo, "auc_mean": round(float(np.mean(aucs)), 4), "auc_std": round(float(np.std(aucs)), 4),
-                   "folds_beating_coin_flip": f"{wins}/{len(fo)}", "reliability": reliability(df, cols, mk)}
+        summary = {
+            "folds": fo,
+            "auc_mean": round(float(np.mean(aucs)), 4),
+            "auc_std": round(float(np.std(aucs)), 4),
+            "folds_beating_coin_flip": f"{wins}/{len(fo)}",
+            "reliability": reliability(df, cols, mk),
+        }
         summary["verdict"] = "predictive skill" if np.mean(aucs) > 0.525 and wins >= 4 else "no reliable skill"
         report["models"][name] = summary
-        print(name, "AUC", summary["auc_mean"], "+/-", summary["auc_std"], "beats 50% in", summary["folds_beating_coin_flip"], "->", summary["verdict"])
-    report["conclusion"] = ("A model is only switched on when it beats a constant 50% forecast in at least 4 of 5 walk-forward folds with mean AUC above 0.525. "
-                            "Otherwise the desk abstains: forecasts stay near 50% and move only on verified evidence.")
+        print(
+            name,
+            "AUC",
+            summary["auc_mean"],
+            "+/-",
+            summary["auc_std"],
+            "beats 50% in",
+            summary["folds_beating_coin_flip"],
+            "->",
+            summary["verdict"],
+        )
+    report["conclusion"] = (
+        "A model is only switched on when it beats a constant 50% forecast in at least 4 of 5 walk-forward folds with mean AUC above 0.525. "  # noqa: E501
+        "Otherwise the desk abstains: forecasts stay near 50% and move only on verified evidence."
+    )
     OUT.write_text(json.dumps(report, indent=1))
     print("wrote", OUT)
