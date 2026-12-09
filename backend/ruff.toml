@@ -1,0 +1,19 @@
+line-length = 160
+target-version = "py311"
+extend-exclude = [".cache"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = [
+  "E501",   # long lines: the codebase favours dense one-liners with trailing explanations
+  "S101",   # assert in tests
+  "S311",   # random is used for seeded simulation, not security
+  "S110", "S112",  # best-effort fallbacks (a bad feed item or a log write must not break a request)
+  "B905",   # zip() lengths are equal by construction
+  "RUF005", "RUF007", "RUF059",  # stylistic
+  "RUF001", "RUF002", "RUF003",  # intentional unicode (Hindi, homoglyph tests, typographic dashes)
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S", "B011"]
+"scripts/*" = ["S"]

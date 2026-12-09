@@ -54,8 +54,15 @@ class YFinanceSource:
         hit = self._cache.get(ticker)
         if hit and time.time() - hit[0] < self.ttl:
             return hit[1]
-        df = yf.Ticker(ticker).history(period=self.period, auto_adjust=True)
+        try:
+            df = yf.Ticker(ticker).history(period=self.period, auto_adjust=True)
+        except Exception:
+            if hit:  # Yahoo is rate-limiting or down: serve the last good copy rather than fail
+                return hit[1]
+            raise
         if df.empty:
+            if hit:
+                return hit[1]
             raise RuntimeError(f"no price history for {ticker}")
         s = df["Close"].copy()
         s.index = pd.DatetimeIndex(s.index).tz_localize(None).normalize()

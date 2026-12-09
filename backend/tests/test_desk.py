@@ -109,7 +109,7 @@ def test_desk_shocks_end_to_end():
     a4 = desk.analyze(prices(), INDEX)
     assert a4.theses["HDFCBANK.NS"].probability < p0["HDFCBANK.NS"]
     assert a4.portfolio.compliant
-    ch = [c for c in a4.changes if c.ticker == "HDFCBANK.NS"][0]
+    ch = next(c for c in a4.changes if c.ticker == "HDFCBANK.NS")
     assert ch.delta < 0 and ch.why
 
 

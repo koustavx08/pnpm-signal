@@ -6,7 +6,7 @@ from signal_core import merkle
 from signal_core.api import create_app
 from signal_core.desk import Desk
 from signal_core.ledger import Ledger
-from signal_core.market import INDEX_TICKER, SyntheticSource
+from signal_core.market import SyntheticSource
 from signal_core.ml import MLBaseline
 from signal_core.models import Tier
 from signal_core.watcher import PriceWatcher
@@ -168,9 +168,10 @@ def test_api_watch_tick_returns_alerts():
 
 def test_watcher_ignores_nan_quotes():
     import math
-    from signal_core.watcher import PriceWatcher
+
     from signal_core.desk import Desk
-    from signal_core.market import SyntheticSource, Quote
+    from signal_core.market import SyntheticSource
+    from signal_core.watcher import PriceWatcher
 
     class NaNSource(SyntheticSource):
         def quote(self, t):
@@ -179,3 +180,61 @@ def test_watcher_ignores_nan_quotes():
 
     w = PriceWatcher(NaNSource(), Desk(), ["TCS.NS"])
     assert w.tick() == [] or all(math.isfinite(a.move) for a in w.tick())
+
+
+def test_monte_carlo_reports_max_drawdown():
+    from signal_core.mc import simulate
+    r = simulate({"A": 0.1, "B": 0.1}, {"A": 1.0, "B": 1.2}, {"A": 0.3, "B": 0.35}, lambda t: "X", paths=5000)
+    assert 0 < r["mdd_median"] <= r["mdd95"] and 0 <= r["p_mdd_breach"] <= 1
+
+
+def test_analyze_falls_back_to_labelled_synthetic_when_market_data_is_down():
+    from fastapi.testclient import TestClient
+
+    from signal_core.api import create_app
+
+    class Down:
+        name = "yfinance"
+
+        def history(self, t):
+            raise RuntimeError("rate limited")
+
+    j = TestClient(create_app(source=Down())).post("/api/analyze", json={"tickers": ["TCS.NS"]}).json()
+    assert j["data_source"] == "synthetic-demo"
+
+
+def test_rate_limiter_blocks_instead_of_rejecting():
+    import time
+
+    from signal_core.llm_client import RateLimiter
+    rl = RateLimiter(2)
+    assert rl.n == 2
+    rl.stamps = [time.monotonic() - 59.8] * 2  # window is full; the oldest slot frees up in ~0.2s
+    t = time.monotonic()
+    rl.acquire()
+    assert 0.1 < time.monotonic() - t < 2
+
+
+def test_only_deep_tickers_get_the_ai_debate():
+    import numpy as np
+    import pandas as pd
+
+    from signal_core.desk import Desk
+    from signal_core.models import Tier
+
+    calls = []
+
+    class Stub:
+        name = "bull"
+
+        def argue(self, ticker, facts, metrics):
+            calls.append(ticker)
+            return []
+
+    d = Desk(agents=[Stub()])
+    d.ingest(source="rbi.org.in", tier=Tier.EXCHANGE, text="The RBI raises repo rate by 25 basis points to 6.75 per cent, citing inflation.")
+    s = pd.Series(100 * np.cumprod(1 + np.random.default_rng(1).normal(0, 0.01, 300)), index=pd.bdate_range(end="2026-12-08", periods=300))
+    a = d.analyze({"TCS.NS": s, "INFY.NS": s}, s, "test", deep={"TCS.NS"})
+    assert calls == ["TCS.NS"] and a.theses["TCS.NS"].engine == "ai" and a.theses["INFY.NS"].engine == "rules"
+    d.analyze({"TCS.NS": s, "INFY.NS": s}, s, "test", deep={"INFY.NS"})  # now INFY upgrades; TCS keeps its cached AI result
+    assert calls == ["TCS.NS", "INFY.NS"]

@@ -7,13 +7,12 @@ none exists. Alerts are information, never buy/sell advice.
 """
 from __future__ import annotations
 
-import math
 import asyncio
 import itertools
+import math
 from collections import deque
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-import numpy as np
 from pydantic import BaseModel
 
 from .desk import Desk
@@ -89,7 +88,7 @@ class PriceWatcher:
             ev = [f"{a.text[:140]} [{a.claims[0].doc_id}]" for a in th.accepted_arguments if a.claims][:2]
             held_n = sum(1 for h in self.desk.held if h["ticker"] == t)
             alert = Alert(
-                id=next(self._ids), ts=datetime.now(timezone.utc).isoformat(timespec="seconds"), ticker=t,
+                id=next(self._ids), ts=datetime.now(UTC).isoformat(timespec="seconds"), ticker=t,
                 name=NAME_OF.get(t, t), kind="drop" if move < 0 else "rise", move=round(move, 4), z=round(z, 2),
                 price=round(q.price, 2), summary=self._explain(t, move, z, ev, held_n, th.probability),
                 probability=th.probability, direction=th.direction, evidence=ev,

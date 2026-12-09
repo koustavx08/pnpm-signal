@@ -1,18 +1,18 @@
 """Check the LLM connection: python scripts/check_llm.py
 
-Reads GROQ_API_KEY / LLM_MODEL / LLM_BASE_URL from the environment or backend/.env.
+Reads NVIDIA_API_KEY / LLM_MODEL / LLM_BASE_URL from the environment or backend/.env.
 Never prints the key.
 """
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from signal_core.llm_client import ChatClient, LLMError, load_dotenv  # noqa: E402
+from signal_core.llm_client import ChatClient, LLMError, load_dotenv
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 c = ChatClient.from_env()
 if c is None:
-    sys.exit("No key found. Put GROQ_API_KEY=... in backend/.env (see .env.example).")
+    sys.exit("No key found. Put NVIDIA_API_KEY=... in backend/.env (see .env.example).")
 print("endpoint:", c.base_url, "| model:", c.model)
 try:
     models = c.list_models()

@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from . import merkle
 from .models import Document, Tier
@@ -104,7 +104,7 @@ class Ledger:
             "height": len(docs),
             "head_hash": docs[-1].entry_hash if docs else GENESIS,
             "merkle_root": self.merkle_root(),
-            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "ts": datetime.now(UTC).isoformat(timespec="seconds"),
         }
 
     def export_anchor(self, path: str) -> dict:

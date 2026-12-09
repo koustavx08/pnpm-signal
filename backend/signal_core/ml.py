@@ -108,7 +108,7 @@ class MLBaseline:
         joblib.dump({"pipe": self.pipe, "report": self.report, "trusted": self.trusted, "shrink": self.shrink}, path)
 
     @classmethod
-    def load(cls, path: str) -> "MLBaseline":
+    def load(cls, path: str) -> MLBaseline:
         import joblib
 
         d = joblib.load(path)

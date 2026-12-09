@@ -1,4 +1,3 @@
-import sqlite3
 
 from signal_core.ledger import Ledger
 from signal_core.models import Claim, Tier
