@@ -5,16 +5,16 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from signal_core import native  # noqa: E402
-from signal_core.mc import simulate  # noqa: E402
-from signal_core.scanner import _PATTERNS_JSON, _scan_py  # noqa: E402
-from signal_core.verifier import _find_quote_py  # noqa: E402
+from signal_core import native
+from signal_core.mc import simulate
+from signal_core.scanner import _PATTERNS_JSON, _scan_py
+from signal_core.verifier import _find_quote_py
 
 if not native.available():
     sys.exit("native core not built: cargo build --release in rust/signal_native")
 print("native core version", native.version())
 rng = random.Random(1)
-words = "profit revenue growth bank loan margin quarter deal share price rise fall record guidance dividend sector market".split()
+words = ["profit", "revenue", "growth", "bank", "loan", "margin", "quarter", "deal", "share", "price", "rise", "fall", "record", "guidance", "dividend", "sector", "market"]
 
 
 def timeit(f, n=3):

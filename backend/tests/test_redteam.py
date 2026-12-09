@@ -97,8 +97,8 @@ def test_normal_financial_language_not_flagged(text):
 
 
 def test_macro_scope_cannot_be_used_to_hit_every_stock():
-    from signal_core.models import Fact
     from signal_core.llm import MockExtractor
+    from signal_core.models import Fact
 
     class Bad(MockExtractor):
         def extract(self, text):

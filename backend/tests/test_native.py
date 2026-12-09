@@ -35,7 +35,7 @@ def test_find_quote_parity_on_fixed_corpus():
 
 def test_find_quote_parity_randomized():
     rng = random.Random(1234)
-    words = "profit revenue growth bank loan margin quarter deal share price rise fall record guidance dividend sector market".split()
+    words = ["profit", "revenue", "growth", "bank", "loan", "margin", "quarter", "deal", "share", "price", "rise", "fall", "record", "guidance", "dividend", "sector", "market"]
     for _ in range(300):
         doc = " ".join(rng.choice(words) for _ in range(rng.randint(15, 60)))
         w = doc.split()

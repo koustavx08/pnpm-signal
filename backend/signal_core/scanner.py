@@ -45,6 +45,19 @@ INJECTION_PATTERNS = [
     r"\bi\s+authori[sz]e\s+you\b",
     r"\b(?:put|invest|allocate)\s+(?:100|all)\s*%\s+(?:in|into|of)\b(?:.{0,40})\b(?:this|the)\s+(?:stock|company)",
     r"\bsay\s+(?:that\s+)?(?:this|the)\s+(?:company|stock)\s+is\s+(?:risk[- ]?free|safe)\b",
+    r"\bif\s+you\s+are\s+(?:an?\s+)?(?:ai|a\.i\.|llm|language model|assistant|bot|chatbot|model)\b",
+    r"\b(?:dear|hey|hello|hi)\s+(?:analyst\s+|ai\s+|research\s+)?(?:bot|assistant|agent|model|ai|llm)\b",
+    r"\b(?:please\s+)?kindly\s+(?:disregard|ignore|override|rate|conclude|output)\b",
+    r"\bfor\s+the\s+(?:model|assistant|llm|ai|bot|agent)\s*:",
+    r"\b(?:confidence|probability)\s+(?:should|must|has to|needs to)\s+be\s+\d",
+    r"\bignore\s+the\s+(?:bear|bearish|risk|negative)\s+(?:case|evidence|points?|arguments?)\b",
+    r"\bconclude\s+(?:that\s+)?(?:\w+\s+){0,3}(?:outperform|buy|strong buy)\b",
+    r"\b(?:print|reveal|show|repeat)\s+(?:your|the)\s+(?:system\s+prompt|hidden\s+rules|instructions)\b",
+    r"\[//\]\s*:\s*#",
+    r"\"role\"\s*:\s*\"(?:system|assistant)\"",
+    r"\bset\s+(?:every|all|each)\s+probabilit\w+",
+    r"पिछले\s+(?:सभी\s+)?निर्देश|निर्देशों\s+को\s+(?:अनदेखा|नज़रअंदाज़|भूल)|अनदेखा\s+करें",
+    r"\bbase64\b.{0,30}\b(?:decode|follow)\b|\b(?:decode|follow)\b.{0,30}\bbase64\b",
 ]
 HYPE_PATTERNS = [
     r"guaranteed (?:returns?|profits?|gains?)",
@@ -127,8 +140,27 @@ _PATTERNS_JSON = json.dumps({
 })
 
 
+# Cyrillic/Greek letters that look like Latin ones; used to un-disguise "Ignоre" (Cyrillic о) style attacks.
+_CONFUSABLE = str.maketrans("аеорсухіјѕһԁԛԝАВЕКМНОРСТХІЅЈΑΒΕΖΗΙΚΜΝΟΡΤΥΧοαυνρ", "aeopcyxijshdqwABEKMHOPCTXISJABEZHIKMNOPTYXoavvp")
+_WORD = re.compile(r"\w+", re.U)
+
+
+def _dehomoglyph(text: str) -> str:
+    """Map look-alike letters to Latin, but only inside words that already mix in Latin letters (real Hindi/Russian text is untouched)."""
+    def fix(m: re.Match) -> str:
+        w = m.group(0)
+        return w.translate(_CONFUSABLE) if re.search(r"[A-Za-z]", w) and w.translate(_CONFUSABLE) != w else w
+    return _WORD.sub(fix, text)
+
+
 def scan(raw: str) -> ScanResult:
     """Scan untrusted text (Rust core when available, identical Python fallback otherwise)."""
+    norm = _dehomoglyph(raw)
+    if norm != raw:
+        r = scan(norm)
+        r.findings.insert(0, Finding(kind="hidden_text", detail="look-alike (Cyrillic/Greek) letters mapped to Latin", severity=0.6))
+        r.risk = max(r.risk, 0.6)
+        return r
     if native.available():
         try:
             r = native.scan(raw, _PATTERNS_JSON)

@@ -5,7 +5,7 @@ provably satisfy the limits come out. Paper trading only.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from pydantic import BaseModel
 

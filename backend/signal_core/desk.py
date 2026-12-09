@@ -53,14 +53,14 @@ class Desk:
     agents: list | None = None  # debate agents; None = deterministic offline agents
     guard: object | None = None  # optional ML injection classifier (PromptGuard)
     narrator: object | None = None  # optional LLM voice for the Judge's reasoning
-    workers: int = 4  # stocks debated in parallel when agents are LLM-backed
+    workers: int = 8  # stocks debated in parallel when agents are LLM-backed
 
     def __post_init__(self):
         self.quarantine = Quarantine(self.ledger, self.extractor, self.guard)
         self.accepted: list[Fact] = []
         self.held: list[dict] = []
         self._last: dict[str, Thesis] = {}
-        self._cache: dict[str, tuple[str, Thesis, float]] = {}  # ticker -> (evidence key, thesis, vol)
+        self._cache: dict[str, tuple[str, Thesis, float]] = {}  # ticker -> (evidence key, thesis, vol); thesis.engine says who argued
         self.stats = {"debated": 0, "reused": 0}
 
     # --- feed -----------------------------------------------------------
@@ -110,16 +110,21 @@ class Desk:
                 prior = ml
         facts = self.facts_for(ticker)
         key = hashlib.sha1(repr((round(prior, 3), [(m.name, round(m.value, 3)) for m in ms],
-                                 sorted((f.doc_id, f.event_type, f.quote) for f in facts))).encode()).hexdigest()
+                                 sorted((f.doc_id, f.event_type, f.quote) for f in facts))).encode(), usedforsecurity=False).hexdigest()
         vol = next((m.value for m in ms if m.name == "annual_vol"), 0.3)
         return ms, prior, facts, key, vol
 
-    def _debate(self, ticker: str, facts, ms) -> list[Argument]:
-        # LLM agents only run when there is evidence to argue about; otherwise the free deterministic agents do
-        return run_debate(ticker, facts, ms, self.agents if (self.agents and facts) else None)
+    def _uses_ai(self, facts, deep: bool) -> bool:
+        # LLM agents only run when there is evidence to argue about and the caller asked for a deep debate
+        return bool(self.agents and facts and deep)
 
-    def _judge(self, ticker: str, prior: float, args: list[Argument]) -> Thesis:
-        return Judge(self.ledger, narrator=self.narrator).decide(ticker, prior, args)
+    def _debate(self, ticker: str, facts, ms, deep: bool = True) -> list[Argument]:
+        return run_debate(ticker, facts, ms, self.agents if self._uses_ai(facts, deep) else None)
+
+    def _judge(self, ticker: str, prior: float, args: list[Argument], ai: bool = False) -> Thesis:
+        th = Judge(self.ledger, narrator=self.narrator if ai else None).decide(ticker, prior, args)
+        th.engine = "ai" if ai else "rules"
+        return th
 
     def analyze_one(self, ticker: str, series: pd.Series, index: pd.Series, source: str = "yfinance") -> tuple[Thesis, float]:
         ms, prior, facts, key, vol = self._prepare(ticker, series, index, source)
@@ -127,23 +132,32 @@ class Desk:
         if hit and hit[0] == key:
             self.stats["reused"] += 1
             return hit[1], hit[2]
-        th = self._judge(ticker, prior, self._debate(ticker, facts, ms))
+        th = self._judge(ticker, prior, self._debate(ticker, facts, ms), self._uses_ai(facts, True))
         self.stats["debated"] += 1
         self._cache[ticker] = (key, th, vol)
         return th, vol
 
-    def analyze(self, prices: dict[str, pd.Series], index: pd.Series, source: str = "yfinance") -> Analysis:
+    def analyze(self, prices: dict[str, pd.Series], index: pd.Series, source: str = "yfinance",
+                deep: set[str] | None = None) -> Analysis:
+        """`deep` = tickers that get the (slow, rate-limited) AI debate; None means all of them. Everything else is
+        debated by the free deterministic agents. An AI result already cached for unchanged evidence is kept."""
         theses: dict[str, Thesis] = {}
         cands: list[Candidate] = []
         prep = {t: self._prepare(t, series, index, source) for t, series in prices.items()}
-        todo = [t for t, p in prep.items() if not (self._cache.get(t) and self._cache[t][0] == p[3])]
+        ai_for = {t: self._uses_ai(prep[t][2], deep is None or t in deep) for t in prices}
+
+        def fresh(t: str) -> bool:
+            hit = self._cache.get(t)
+            return bool(hit and hit[0] == prep[t][3] and (hit[1].engine == "ai" or not ai_for[t]))
+
+        todo = [t for t in prices if not fresh(t)]
         # debates (LLM calls) run in parallel; ledger-touching judging stays on this thread
         with ThreadPoolExecutor(max_workers=max(1, self.workers)) as ex:
-            debates = dict(zip(todo, ex.map(lambda t: self._debate(t, prep[t][2], prep[t][0]), todo)))
+            debates = dict(zip(todo, ex.map(lambda t: self._debate(t, prep[t][2], prep[t][0], ai_for[t]), todo)))
         for t in prices:
             ms, prior, facts, key, vol = prep[t]
             if t in debates:
-                self._cache[t] = (key, self._judge(t, prior, debates[t]), vol)
+                self._cache[t] = (key, self._judge(t, prior, debates[t], ai_for[t]), vol)
                 self.stats["debated"] += 1
             else:
                 self.stats["reused"] += 1

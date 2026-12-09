@@ -152,7 +152,8 @@ def test_desk_with_llm_path_end_to_end():
     c = client(h)
     desk = Desk(extractor=LLMExtractor(c), agents=llm_agents(c))
     desk.ingest(source="nseindia.com", tier=Tier.EXCHANGE, text="Infosys won a large deal worth $1.5 billion, net profit rose 9%.")
-    import numpy as np, pandas as pd
+    import numpy as np
+    import pandas as pd
     idx = pd.bdate_range("2026-01-01", periods=200)
     s = pd.Series(100 * np.cumprod(1 + np.random.default_rng(1).normal(0.0005, 0.01, 200)), index=idx)
     a = desk.analyze({"INFY.NS": s}, s * 1.0, "test")

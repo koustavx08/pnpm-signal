@@ -37,6 +37,20 @@ def _numpy_sim(w, beta, idio, sec, n_sec, market_vol, sector_vol, horizon, paths
             "cvar95": -tail(0.05), "cvar99": -tail(0.01), "worst": float(-r[0]), "p_breach": breach, "limit": limit}
 
 
+def drawdown_sim(w, beta, idio, sec, n_sec, market_vol, sector_vol, horizon, limit, paths=20_000, seed=7) -> dict:
+    """Max drawdown over the window on simulated DAILY paths (peak-to-trough, not just the end-of-window loss)."""
+    rng = np.random.default_rng(seed)
+    w, beta, sec, iv = np.asarray(w), np.asarray(beta), np.asarray(sec), np.asarray(idio)
+    d = 1 / np.sqrt(252.0)
+    m = rng.normal(0, market_vol * d, (paths, horizon, 1))
+    s = rng.normal(0, sector_vol * d, (paths, horizon, max(1, n_sec)))
+    e = rng.normal(0, 1, (paths, horizon, len(w))) * iv * d
+    daily = (w * (beta * m + s[:, :, sec] + e)).sum(axis=2)
+    value = np.concatenate([np.zeros((paths, 1)), np.cumsum(daily, axis=1)], axis=1)
+    mdd = (np.maximum.accumulate(value, axis=1) - value).max(axis=1)
+    return {"mdd_median": float(np.median(mdd)), "mdd95": float(np.quantile(mdd, 0.95)), "p_mdd_breach": float((mdd > limit).mean())}
+
+
 def simulate(weights: dict[str, float], betas: dict[str, float], vols: dict[str, float], sector_of, *,
              paths: int = 100_000, seed: int = 42, limit: float = 0.12, horizon_days: int = 20,
              market_vol: float = 0.16, sector_vol: float = 0.10, force_python: bool = False) -> dict:
@@ -58,4 +72,5 @@ def simulate(weights: dict[str, float], betas: dict[str, float], vols: dict[str,
     else:
         res = _numpy_sim(w, b, idio, sec, len(sectors), market_vol, sector_vol, horizon_days, paths, seed, limit)
         res["engine"] = "numpy"
+    res.update(drawdown_sim(w, b, idio, sec, len(sectors), market_vol, sector_vol, horizon_days, limit))
     return {k: (round(v, 5) if isinstance(v, float) else v) for k, v in res.items()}

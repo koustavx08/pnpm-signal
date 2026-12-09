@@ -11,7 +11,8 @@ the same `argue()` interface once an API key is available.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from pydantic import BaseModel
@@ -177,6 +178,7 @@ class Thesis(BaseModel):
     citation_accuracy: float
     reasoning: str = ""  # the Judge's plain-language reasoning (model-written when available; numbers are code-checked)
     rounds: int = 1
+    engine: Literal["ai", "rules"] = "rules"  # who argued: LLM agents or the deterministic offline agents
 
 
 @dataclass
@@ -240,11 +242,10 @@ class Judge:
 def run_debate(ticker: str, facts: list[Fact], metrics: list[Metric], agents: list[Agent] | None = None) -> list[Argument]:
     """Round 1: opening statements. Round 2: each agent reads the others' openings and rebuts or concedes."""
     ags = agents or DEFAULT_AGENTS
-    out: list[Argument] = []
-    for ag in ags:
-        out.extend(ag.argue(ticker, facts, metrics))
-    opening = list(out)
-    for ag in ags:
-        if hasattr(ag, "rebut"):
-            out.extend(ag.rebut(ticker, facts, metrics, opening))
+    # each round's agents are independent, so run them concurrently (LLM calls take 20s+ each)
+    with ThreadPoolExecutor(max_workers=max(1, len(ags))) as ex:
+        out: list[Argument] = [a for r in ex.map(lambda ag: ag.argue(ticker, facts, metrics), ags) for a in r]
+        opening = list(out)
+        rebutting = [ag for ag in ags if hasattr(ag, "rebut")]
+        out += [a for r in ex.map(lambda ag: ag.rebut(ticker, facts, metrics, opening), rebutting) for a in r]
     return out

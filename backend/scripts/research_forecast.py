@@ -20,7 +20,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from signal_core.universe import SECTOR, TICKERS  # noqa: E402
+from signal_core.universe import SECTOR, TICKERS
 
 warnings.filterwarnings("ignore")
 H = 20
@@ -84,7 +84,7 @@ def folds(dates, k=5, first=0.4):
 
 def evaluate(df, cols, make):
     res = []
-    for train_dates, test_dates in folds(df["date"]):
+    for _train_dates, test_dates in folds(df["date"]):
         gap = pd.Timestamp(test_dates[0]) - pd.Timedelta(days=int(H * 1.5))  # purge: labels look H days ahead
         tr = df[df["date"] <= gap]
         te = df[df["date"].isin(test_dates)]
@@ -92,7 +92,7 @@ def evaluate(df, cols, make):
         m.fit(tr[cols], tr["y"])
         p = np.clip(0.5 + 0.5 * (m.predict_proba(te[cols])[:, 1] - 0.5), 0.35, 0.65)
         y = te["y"].to_numpy()
-        res.append({"n": int(len(te)), "auc": float(roc_auc_score(y, p)), "brier": float(np.mean((p - y) ** 2)), "brier_const": float(np.mean((0.5 - y) ** 2)),
+        res.append({"n": len(te), "auc": float(roc_auc_score(y, p)), "brier": float(np.mean((p - y) ** 2)), "brier_const": float(np.mean((0.5 - y) ** 2)),
                     "test_start": str(pd.Timestamp(test_dates[0]).date())})
     return res
 
@@ -118,7 +118,7 @@ if __name__ == "__main__":
     raw = load()
     df, cols = build(raw)
     print(f"{df['ticker'].nunique()} stocks, {len(df)} weekly rows, {df['date'].min().date()} to {df['date'].max().date()}")
-    report = {"target": f"beats the median Nifty 50 stock over {H} trading days", "rows": int(len(df)), "stocks": int(df["ticker"].nunique()), "models": {}}
+    report = {"target": f"beats the median Nifty 50 stock over {H} trading days", "rows": len(df), "stocks": int(df["ticker"].nunique()), "models": {}}
     for name, mk in MODELS.items():
         fo = evaluate(df, cols, mk)
         aucs = [f["auc"] for f in fo]

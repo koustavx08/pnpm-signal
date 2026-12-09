@@ -7,15 +7,15 @@ Falls back to the last cached fetch if the network is down.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import html
 import json
 import re
-import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import quote_plus, urlparse
@@ -71,10 +71,8 @@ class NewsItem:
 def _clean(s: str) -> str:
     s = re.sub(r"<[^>]+>", " ", html.unescape(s or "")).replace("#39;", "'").replace("&amp;", "&")
     if "â" in s or "Ã" in s:  # UTF-8 that was decoded as latin-1 upstream ("â¹" for the rupee sign)
-        try:
+        with contextlib.suppress(UnicodeEncodeError, UnicodeDecodeError):
             s = s.encode("cp1252", errors="ignore").decode("utf-8", errors="ignore") if "â‚" in s else s.encode("latin-1").decode("utf-8")
-        except (UnicodeEncodeError, UnicodeDecodeError):
-            pass
     return re.sub(r"\s+", " ", s).strip()
 
 
@@ -85,7 +83,7 @@ def parse_rss(xml_bytes: bytes, default_source: str) -> list[NewsItem]:
     if len(xml_bytes) > MAX_BYTES or b"<!DOCTYPE" in xml_bytes[:2000].upper() or b"<!ENTITY" in xml_bytes.upper():
         return []  # refuse oversized feeds and entity-expansion tricks
     try:
-        root = ET.fromstring(xml_bytes.lstrip(b"\xef\xbb\xbf"))
+        root = ET.fromstring(xml_bytes.lstrip(b"\xef\xbb\xbf"))  # noqa: S314 (DOCTYPE/ENTITY and oversize are refused above)
     except ET.ParseError:
         return []
     out = []
@@ -106,16 +104,14 @@ def parse_rss(xml_bytes: bytes, default_source: str) -> list[NewsItem]:
         if desc and desc.lower() not in title.lower():
             text += " " + desc[:600]
         pub = it.findtext("pubDate") or ""
-        try:
+        with contextlib.suppress(TypeError, ValueError):
             pub = parsedate_to_datetime(pub).isoformat()
-        except (TypeError, ValueError):
-            pass
         try:
-            if (datetime.now(timezone.utc) - datetime.fromisoformat(pub)).days > 14:
+            if (datetime.now(UTC) - datetime.fromisoformat(pub)).days > 14:
                 continue  # stale
         except (TypeError, ValueError):
             pass
-        uid = hashlib.sha1((pub_dom + title.lower()).encode()).hexdigest()[:16]
+        uid = hashlib.sha1((pub_dom + title.lower()).encode(), usedforsecurity=False).hexdigest()[:16]
         out.append(NewsItem(pub_dom, int(tier_for(pub_dom)), title, text, link, pub, uid))
     return out
 

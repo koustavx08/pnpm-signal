@@ -17,11 +17,20 @@ EVENT_KEYWORDS: list[tuple[str, list[str]]] = [
     ("fraud", ["fraud", "scam", "embezzl", "money laundering", "siphon", "forged"]),
     ("default", ["default", "insolvency", "nclt", "bankruptcy"]),
     ("regulatory_action", ["sebi", "show-cause", "show cause", "penalty", "debarred", "raid"]),
-    ("rate_hike", ["rate hike", "raises repo", "hikes repo", "raised the repo", "repo rate by"]),
-    ("rate_cut", ["rate cut", "cuts repo", "cut the repo"]),
     ("earnings", ["quarterly results", "net profit", "q1", "q2", "q3", "q4", "earnings", "revenue"]),
 ]
 NEGATIVE = {"fraud", "default", "regulatory_action"}
+_RATE = re.compile(r"\b(?:repo|policy|interest|lending|benchmark)\s+rates?\b|\brates?\s+(?:hike|cut)\b", re.I)
+_UP = re.compile(r"\b(?:hik\w*|rais\w*|increas\w*|lift\w*|rate hike|raise\w*|up by)\b", re.I)
+_DOWN = re.compile(r"\b(?:cut\w*|lower\w*|reduc\w*|slash\w*|trim\w*|eas\w*|rate cut)\b", re.I)
+
+
+def _rate_event(s: str) -> str | None:
+    """Rate move direction from the verb: 'cuts the repo rate by 25 bps' is a cut, not a hike."""
+    if not _RATE.search(s):
+        return None
+    up, down = bool(_UP.search(s)), bool(_DOWN.search(s))
+    return "rate_hike" if up and not down else "rate_cut" if down and not up else None
 _SENT = re.compile(r"(?<=[.!?])\s+|\n+")
 
 
@@ -40,7 +49,7 @@ class MockExtractor:
             if len(s) < 15:
                 continue
             low = s.lower()
-            etype = next((e for e, kws in EVENT_KEYWORDS if any(k in low for k in kws)), None)
+            etype = next((e for e, kws in EVENT_KEYWORDS if any(k in low for k in kws)), None) or _rate_event(s)
             if etype is None:
                 continue
             ents = find_entities(s)
