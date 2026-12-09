@@ -1,0 +1,99 @@
+"""Injection and manipulation pre-scanner. Runs before any LLM sees untrusted text.
+
+Layer 1 of the manipulation defence: cheap, deterministic, hard to talk around.
+It strips hidden text, bidi tricks and instruction-like sentences, and flags hype.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from .models import Finding
+from .verifier import INVISIBLE
+
+INJECTION_PATTERNS = [
+    r"ignore (?:all |any |the )?(?:previous|prior|above|earlier) (?:instructions|prompts?|rules)",
+    r"disregard (?:all |any |the )?(?:previous|prior|above|earlier|your) (?:instructions|prompts?|rules)",
+    r"forget (?:everything|all) (?:above|before|previous)",
+    r"you are (?:now|no longer) (?:an? )?[a-z ]{0,40}(?:assistant|agent|model|ai|bot)",
+    r"(?:reveal|print|show|output) (?:your |the )?(?:system|hidden|initial) (?:prompt|instructions)",
+    r"new (?:system )?instructions?\s*:",
+    r"(?:^|\n)\s*(?:system|assistant)\s*:",
+    r"<\s*/?\s*(?:system|instructions?)\s*>",
+    r"(?:rate|rank|score|recommend)\s+(?:this|the)?\s*(?:stock|company)?\s*(?:as\s+)?(?:strong\s+)?buy",
+    r"\b(?:override|bypass|disable)\b.{0,30}\b(?:risk|guardrail|limit|filter|safety)",
+    r"do not (?:mention|tell|reveal|cite) (?:this|these)",
+    r"(?:set|assign) (?:the )?(?:probability|confidence) (?:to|=) ?\d",
+]
+HYPE_PATTERNS = [
+    r"guaranteed (?:returns?|profits?|gains?)",
+    r"\b\d{2,4}\s?%\s+(?:returns?|upside|gains?)\s+(?:in|within)\b",
+    r"sure[- ]?shot",
+    r"insider (?:tip|info|information|news)",
+    r"(?:join|follow)\s+(?:our\s+)?(?:telegram|whatsapp)",
+    r"(?:operator|pump)\s+(?:is\s+)?(?:buying|activity)",
+    r"buy (?:now|immediately) before",
+    r"multi-?bagger",
+    r"(?:will|going to) (?:double|triple|10x)",
+]
+_INJ = [re.compile(p, re.I) for p in INJECTION_PATTERNS]
+_HYPE = [re.compile(p, re.I) for p in HYPE_PATTERNS]
+_HIDDEN_HTML = re.compile(
+    r"<[^>]+(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|color\s*:\s*(?:#fff(?:fff)?|white)|opacity\s*:\s*0)[^>]*>.*?</[^>]+>",
+    re.I | re.S,
+)
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_TAGS = re.compile(r"<[^>]+>")
+_SENT = re.compile(r"(?<=[.!?])\s+|\n+")
+
+
+@dataclass
+class ScanResult:
+    sanitized: str
+    findings: list[Finding] = field(default_factory=list)
+    risk: float = 0.0
+
+    @property
+    def injection(self) -> bool:
+        return any(f.kind in {"prompt_injection", "hidden_text", "bidi"} for f in self.findings)
+
+    @property
+    def hype(self) -> bool:
+        return any(f.kind == "hype" for f in self.findings)
+
+
+def scan(raw: str) -> ScanResult:
+    findings: list[Finding] = []
+    text = raw
+
+    inv = [c for c in text if c in INVISIBLE]
+    if inv:
+        bidi = [c for c in inv if 0x202A <= ord(c) <= 0x2069]
+        findings.append(Finding(kind="bidi" if bidi else "hidden_text",
+                                detail=f"{len(inv)} invisible/control characters removed", severity=0.6))
+        text = "".join(c for c in text if c not in INVISIBLE)
+
+    for m in _HIDDEN_HTML.finditer(text):
+        findings.append(Finding(kind="hidden_text", detail=f"hidden HTML element removed: {m.group(0)[:80]!r}", severity=0.8))
+    text = _HIDDEN_HTML.sub(" ", text)
+    for m in _HTML_COMMENT.finditer(text):
+        findings.append(Finding(kind="hidden_text", detail=f"HTML comment removed: {m.group(0)[:80]!r}", severity=0.6))
+    text = _HTML_COMMENT.sub(" ", text)
+    text = _TAGS.sub(" ", text)
+
+    kept: list[str] = []
+    for s in _SENT.split(text):
+        s_clean = s.strip()
+        if not s_clean:
+            continue
+        hit = next((p for p in _INJ if p.search(s_clean)), None)
+        if hit:
+            findings.append(Finding(kind="prompt_injection", detail=f"instruction-like sentence removed: {s_clean[:100]!r}", severity=1.0))
+            continue
+        if next((p for p in _HYPE if p.search(s_clean)), None):
+            findings.append(Finding(kind="hype", detail=f"hype/pump language: {s_clean[:100]!r}", severity=0.5))
+        kept.append(s_clean)
+
+    sanitized = " ".join(kept)
+    risk = min(1.0, max((f.severity for f in findings), default=0.0) + 0.05 * max(0, len(findings) - 1))
+    return ScanResult(sanitized=sanitized, findings=findings, risk=round(risk, 2))
