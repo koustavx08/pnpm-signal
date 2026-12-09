@@ -23,6 +23,9 @@ from .models import Fact, Tier
 from .quarantine import IngestResult, Quarantine
 from .risk import Candidate, Limits, PortfolioReport, build_portfolio
 
+MIN_REPORTED_CHANGE = 0.005  # probability moves smaller than this are noise
+MAX_REASONS = 3
+
 
 class Change(BaseModel):
     ticker: str
@@ -161,50 +164,14 @@ class Desk:
     def analyze(self, prices: dict[str, pd.Series], index: pd.Series, source: str = "yfinance", deep: set[str] | None = None) -> Analysis:
         """`deep` = tickers that get the (slow, rate-limited) AI debate; None means all of them. Everything else is
         debated by the free deterministic agents. An AI result already cached for unchanged evidence is kept."""
-        theses: dict[str, Thesis] = {}
-        cands: list[Candidate] = []
-        prep = {t: self._prepare(t, series, index, source) for t, series in prices.items()}
-        ai_for = {t: self._uses_ai(prep[t][2], deep is None or t in deep) for t in prices}
-
-        def fresh(t: str) -> bool:
-            hit = self._cache.get(t)
-            return bool(hit and hit[0] == prep[t][3] and (hit[1].engine == "ai" or not ai_for[t]))
-
-        todo = [t for t in prices if not fresh(t)]
-        # debates (LLM calls) run in parallel; ledger-touching judging stays on this thread
-        with ThreadPoolExecutor(max_workers=max(1, self.workers)) as ex:
-            debates = dict(zip(todo, ex.map(lambda t: self._debate(t, prep[t][2], prep[t][0], ai_for[t]), todo)))
-        for t in prices:
-            ms, prior, facts, key, vol = prep[t]
-            if t in debates:
-                self._cache[t] = (key, self._judge(t, prior, debates[t], ai_for[t]), vol)
-                self.stats["debated"] += 1
-            else:
-                self.stats["reused"] += 1
-            th, vol = self._cache[t][1], self._cache[t][2]
-            theses[t] = th
-            cands.append(Candidate(ticker=t, probability=th.probability, vol=vol))
-        portfolio = build_portfolio(cands, self.limits)
-
-        changes = []
-        for t, th in theses.items():
-            prev = self._last.get(t)
-            if prev is None or abs(th.probability - prev.probability) >= 0.005:
-                why = [a.text for a in th.accepted_arguments if a.claims]
-                changes.append(
-                    Change(
-                        ticker=t,
-                        before=prev.probability if prev else None,
-                        after=th.probability,
-                        delta=round(th.probability - (prev.probability if prev else th.prior), 3),
-                        why=why[:3],
-                    )
-                )
+        theses = self._research(prices, index, source, deep)
+        candidates = [Candidate(ticker=t, probability=th.probability, vol=self._cache[t][2]) for t, th in theses.items()]
+        changes = self._changes_since_last_run(theses)
         self._last = theses
         ok, msg = self.ledger.verify_chain()
         return Analysis(
             theses=theses,
-            portfolio=portfolio,
+            portfolio=build_portfolio(candidates, self.limits),
             held=list(self.held),
             security_log=list(self.quarantine.security_log),
             changes=changes,
@@ -213,3 +180,42 @@ class Desk:
             data_source=source,
             model=(self.model.report | {"trusted": self.model.trusted}) if self.model else {},
         )
+
+    def _research(self, prices: dict[str, pd.Series], index: pd.Series, source: str, deep: set[str] | None) -> dict[str, Thesis]:
+        """One thesis per stock, debating again only where the cached one is out of date."""
+        prep = {t: self._prepare(t, series, index, source) for t, series in prices.items()}
+        ai_for = {t: self._uses_ai(prep[t][2], deep is None or t in deep) for t in prices}
+
+        def is_current(t: str) -> bool:
+            hit = self._cache.get(t)
+            return bool(hit and hit[0] == prep[t][3] and (hit[1].engine == "ai" or not ai_for[t]))
+
+        stale = [t for t in prices if not is_current(t)]
+        # debates (LLM calls) run in parallel; ledger-touching judging stays on this thread
+        with ThreadPoolExecutor(max_workers=max(1, self.workers)) as ex:
+            debates = dict(zip(stale, ex.map(lambda t: self._debate(t, prep[t][2], prep[t][0], ai_for[t]), stale)))
+        for t, args in debates.items():
+            _, prior, _, key, vol = prep[t]
+            self._cache[t] = (key, self._judge(t, prior, args, ai_for[t]), vol)
+        self.stats["debated"] += len(debates)
+        self.stats["reused"] += len(prices) - len(debates)
+        return {t: self._cache[t][1] for t in prices}
+
+    def _changes_since_last_run(self, theses: dict[str, Thesis]) -> list[Change]:
+        changes = []
+        for t, th in theses.items():
+            prev = self._last.get(t)
+            if prev is not None and abs(th.probability - prev.probability) < MIN_REPORTED_CHANGE:
+                continue
+            baseline = prev.probability if prev else th.prior
+            why = [a.text for a in th.accepted_arguments if a.claims][:MAX_REASONS]
+            changes.append(
+                Change(
+                    ticker=t,
+                    before=prev.probability if prev else None,
+                    after=th.probability,
+                    delta=round(th.probability - baseline, 3),
+                    why=why,
+                )
+            )
+        return changes

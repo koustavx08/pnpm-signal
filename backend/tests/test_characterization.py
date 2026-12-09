@@ -14,7 +14,7 @@ class FakeYahoo:
     def __init__(self):
         self.calls, self.fail, self.empty = 0, False, False
 
-    def Ticker(self, ticker):  # noqa: N802 (mirrors yfinance)
+    def Ticker(self, ticker):
         return types.SimpleNamespace(history=self.history)
 
     def history(self, **_):

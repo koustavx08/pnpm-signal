@@ -11,16 +11,17 @@ from __future__ import annotations
 import asyncio
 import itertools
 import math
+import time
 from collections import deque
 from datetime import UTC, datetime
 
+import pandas as pd
 from pydantic import BaseModel
 
 from .desk import Desk
-from .market import INDEX_TICKER, PriceSource
-from .universe import UNIVERSE
+from .market import INDEX_TICKER, PriceSource, Quote
+from .universe import NAME_OF
 
-NAME_OF = {t: n for n, t in UNIVERSE.items()}
 DISCLAIMER = "Information and education only, not investment advice. No trades are placed. Markets can move either way."
 
 
@@ -72,51 +73,62 @@ class PriceWatcher:
 
     def tick(self, now: float | None = None) -> list[Alert]:
         """One polling pass. Synchronous so it is easy to test; `run()` wraps it."""
-        import time
-
         now = time.time() if now is None else now
         out: list[Alert] = []
         index_hist = self.source.history(INDEX_TICKER)
         for t in self.tickers:
-            try:
-                q = self.source.quote(t)
-                vol = self._daily_vol(t)
-            except Exception as e:  # one bad ticker must not stop the watch
-                self.last_error = f"{t}: {e}"
+            unusual = self._unusual_move(t)
+            if unusual is None:
                 continue
-            move = q.move
-            if not all(math.isfinite(x) for x in (move, q.price, vol)):
-                self.last_error = f"{t}: non-finite quote"
-                continue  # a NaN would slip past every threshold comparison
-            z = move / vol if vol > 0 else 0.0
-            if abs(z) < self.z_threshold or abs(move) < self.min_move:
+            quote, z = unusual
+            if self._already_reported(t, z, now):
                 continue
-            prev = self._last.get(t)
-            if prev and now - prev[0] < self.cooldown_s and abs(z) < prev[1] + self.escalate_z:
-                continue  # already told the user about this move
             self._last[t] = (now, abs(z))
-            th, _ = self.desk.analyze_one(t, self.source.history(t), index_hist, self.source.name)
-            ev = [f"{a.text[:140]} [{a.claims[0].doc_id}]" for a in th.accepted_arguments if a.claims][:2]
-            held_n = sum(1 for h in self.desk.held if h["ticker"] == t)
-            alert = Alert(
-                id=next(self._ids),
-                ts=datetime.now(UTC).isoformat(timespec="seconds"),
-                ticker=t,
-                name=NAME_OF.get(t, t),
-                kind="drop" if move < 0 else "rise",
-                move=round(move, 4),
-                z=round(z, 2),
-                price=round(q.price, 2),
-                summary=self._explain(t, move, z, ev, held_n, th.probability),
-                probability=th.probability,
-                direction=th.direction,
-                evidence=ev,
-                unverified_ignored=held_n,
-                data_source=q.source,
-            )
+            alert = self._build_alert(t, quote, z, index_hist)
             self.alerts.append(alert)
             out.append(alert)
         return out
+
+    def _unusual_move(self, ticker: str) -> tuple[Quote, float] | None:
+        """The quote and its size in usual daily moves, or None when there is nothing worth reporting."""
+        try:
+            quote = self.source.quote(ticker)
+            vol = self._daily_vol(ticker)
+        except Exception as e:  # one bad ticker must not stop the watch
+            self.last_error = f"{ticker}: {e}"
+            return None
+        if not all(math.isfinite(x) for x in (quote.move, quote.price, vol)):
+            self.last_error = f"{ticker}: non-finite quote"
+            return None  # a NaN would slip past every threshold comparison
+        z = quote.move / vol if vol > 0 else 0.0
+        if abs(z) < self.z_threshold or abs(quote.move) < self.min_move:
+            return None
+        return quote, z
+
+    def _already_reported(self, ticker: str, z: float, now: float) -> bool:
+        prev = self._last.get(ticker)
+        return bool(prev and now - prev[0] < self.cooldown_s and abs(z) < prev[1] + self.escalate_z)
+
+    def _build_alert(self, ticker: str, quote: Quote, z: float, index_hist: pd.Series) -> Alert:
+        thesis, _ = self.desk.analyze_one(ticker, self.source.history(ticker), index_hist, self.source.name)
+        evidence = [f"{a.text[:140]} [{a.claims[0].doc_id}]" for a in thesis.accepted_arguments if a.claims][:2]
+        ignored = sum(1 for h in self.desk.held if h["ticker"] == ticker)
+        return Alert(
+            id=next(self._ids),
+            ts=datetime.now(UTC).isoformat(timespec="seconds"),
+            ticker=ticker,
+            name=NAME_OF.get(ticker, ticker),
+            kind="drop" if quote.move < 0 else "rise",
+            move=round(quote.move, 4),
+            z=round(z, 2),
+            price=round(quote.price, 2),
+            summary=self._explain(ticker, quote.move, z, evidence, ignored, thesis.probability),
+            probability=thesis.probability,
+            direction=thesis.direction,
+            evidence=evidence,
+            unverified_ignored=ignored,
+            data_source=quote.source,
+        )
 
     @staticmethod
     def _explain(ticker: str, move: float, z: float, ev: list[str], held_n: int, prob: float) -> str:
