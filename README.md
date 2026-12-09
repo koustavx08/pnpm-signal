@@ -273,7 +273,7 @@ The suite covers the ledger and Merkle proofs, the citation verifier, the scanne
 
 - **Frontend:** `cd frontend && npm run check` runs Prettier, ESLint (typescript-eslint strict, React hooks and jsx-a11y rules), the type-check, the build and the Vitest suite, which includes axe accessibility checks of the landing page and every desk view. `npm run test:coverage` reports coverage; `npm run format` and `npm run lint:fix` apply fixes. Styles live in `frontend/src/styles/`, one file per feature.
 - **Backend:** `cd backend && pip install -r requirements-dev.txt && ruff check . && ruff format --check . && mypy && pytest -q --cov=signal_core --cov-fail-under=85`. mypy requires a type annotation on every function, and ruff enforces a cyclomatic complexity limit of 10 per function.
-- **CI:** `.github/workflows/ci.yml` runs all of the above plus `pip-audit` and `npm audit`; CodeQL and Dependabot are configured. See [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+- **CI:** `.github/workflows/ci.yml` runs all of the above plus `pip-audit` and `npm audit`; CodeQL scans every push. Dependency updates are applied by hand to keep the repository on a single branch. See [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 - **HTTP hardening:** same-origin CORS by default, size caps on ingest and ticker lists, a per-client rate limit on endpoints that cost LLM calls, a strict Content-Security-Policy and other security headers, and a non-root container.
 - **Not covered:** there is no authentication. Anyone who can reach a public deployment can use the API (within the rate limit), so keep the NVIDIA key quota in mind.
 

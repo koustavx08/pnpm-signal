@@ -17,7 +17,7 @@ Open a private security advisory on GitHub (Security tab, "Report a vulnerabilit
 | HTTP | CSP, `nosniff`, `X-Frame-Options`, referrer and permissions policies; same-origin CORS unless `SIGNAL_CORS_ORIGINS` is set |
 | Abuse and cost | Input size caps, ticker allow-list pattern, per-client rate limit (`SIGNAL_RATE_LIMIT`), LLM request limiter (`LLM_RPM`) |
 | Secrets | Read from the environment or an untracked `.env`; never logged or returned by the API |
-| Supply chain | `pip-audit`, `npm audit`, CodeQL and Dependabot in CI; container runs as a non-root user |
+| Supply chain | `pip-audit`, `npm audit` and CodeQL in CI; container runs as a non-root user |
 
 ## Known limits
 
