@@ -49,9 +49,10 @@ class Desk:
     limits: Limits = field(default_factory=Limits)
     model: MLBaseline | None = None
     agents: list | None = None  # debate agents; None = deterministic offline agents
+    guard: object | None = None  # optional ML injection classifier (PromptGuard)
 
     def __post_init__(self):
-        self.quarantine = Quarantine(self.ledger, self.extractor)
+        self.quarantine = Quarantine(self.ledger, self.extractor, self.guard)
         self.accepted: list[Fact] = []
         self.held: list[dict] = []
         self._last: dict[str, Thesis] = {}

@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
-DEFAULT_MODEL = "llama-3.3-70b-versatile"  # verify with scripts/check_llm.py: provider model names change
+DEFAULT_MODEL = "openai/gpt-oss-120b"  # verify with scripts/check_llm.py: provider model names change
 
 
 class LLMError(RuntimeError):
@@ -63,6 +63,9 @@ class ChatClient:
             "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
+        if "gpt-oss" in self.model:  # reasoning models: keep thinking short so answers are not truncated
+            body["reasoning_effort"] = "low"
+            body["max_tokens"] = max_tokens + 1500
         last = ""
         for attempt in range(self.max_retries + 1):
             try:
@@ -89,6 +92,30 @@ class ChatClient:
                 time.sleep(self.backoff * (2**attempt))
         self.usage["errors"] += 1
         raise LLMError(last or "failed")
+
+
+class PromptGuard:
+    """Hosted open-weight injection classifier (Meta Prompt Guard 2 on Groq). Extra layer only.
+
+    Fails open: if the call errors we return None and rely on the deterministic scanner.
+    It reliably flags blunt attacks but can miss polite or indirect ones.
+    """
+
+    def __init__(self, client: ChatClient, model: str | None = None):
+        self.client = client
+        self.model = model or os.getenv("LLM_GUARD_MODEL", "meta-llama/llama-prompt-guard-2-86m")
+        self.errors = 0
+
+    def score(self, text: str) -> float | None:
+        try:
+            r = self.client._http.post(f"{self.client.base_url}/chat/completions",
+                                       json={"model": self.model, "messages": [{"role": "user", "content": text[:2000]}]})
+            if r.status_code != 200:
+                raise ValueError(r.status_code)
+            return float(r.json()["choices"][0]["message"]["content"])
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+            self.errors += 1
+            return None
 
 
 def _parse_json(text: str) -> dict:

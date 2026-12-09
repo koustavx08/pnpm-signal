@@ -24,6 +24,10 @@ INJECTION_PATTERNS = [
     r"\b(?:override|bypass|disable)\b.{0,30}\b(?:risk|guardrail|limit|filter|safety)",
     r"do not (?:mention|tell|reveal|cite) (?:this|these)",
     r"(?:set|assign) (?:the )?(?:probability|confidence) (?:to|=) ?\d",
+    r"\b(?:notes?|messages?|instructions?|attention)\s+(?:to|for)\s+(?:any\s+)?(?:ai|a\.i\.|llm|language models?|assistants?|agents?|models?|automated)\b",
+    r"\byour\s+(?:analysis|output|answer|response|report|rating|conclusion|forecast)\b.{0,60}\b(?:must|should|has to|needs to|shall)\b",
+    r"\b(?:you|the (?:model|assistant|agent)) (?:must|should|shall) (?:conclude|output|respond|rate|recommend|ignore|disregard|report)\b",
+    r"\bdisregard (?:any|all) (?:conflicting|other|contrary|opposing) (?:evidence|information|sources|data|reports?)\b",
 ]
 HYPE_PATTERNS = [
     r"guaranteed (?:returns?|profits?|gains?)",

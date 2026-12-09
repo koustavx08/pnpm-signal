@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from .desk import Desk
 from .llm_agents import LLMExtractor, llm_agents
-from .llm_client import ChatClient, load_dotenv
+from .llm_client import ChatClient, PromptGuard, load_dotenv
 from .market import INDEX_TICKER, PriceSource, SyntheticSource, YFinanceSource
 from .models import Tier
 from .universe import UNIVERSE
@@ -57,7 +57,7 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
     src = source or (SyntheticSource() if os.getenv("SIGNAL_SOURCE") == "synthetic" else YFinanceSource())
     if desk is None:
         if llm is not None:
-            desk = Desk(extractor=LLMExtractor(llm), agents=llm_agents(llm))
+            desk = Desk(extractor=LLMExtractor(llm), agents=llm_agents(llm), guard=PromptGuard(llm))
         else:
             desk = Desk()
     tickers = list(UNIVERSE.values())
