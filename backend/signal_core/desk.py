@@ -89,26 +89,23 @@ class Desk:
     def _promote(self) -> None:
         """A held fact becomes accepted once later sources corroborate it."""
         still = []
-        for h in self.held:
-            doc = self.ledger.get(h["doc_id"])
-            fact = next(
-                (f for f in self.quarantine_facts() if f.doc_id == h["doc_id"] and f.event_type == h["event"] and f.ticker == h["ticker"]),
-                None,
-            )
-            if (
-                doc
-                and fact
-                and fact not in self.accepted
-                and not h["reason"].startswith("extractor")
-                and self.quarantine._judge(fact, doc) is None
-            ):
+        for held in self.held:
+            fact = self._corroborated(held)
+            if fact:
                 self.accepted.append(fact)
             else:
-                still.append(h)
+                still.append(held)
         self.held = still
 
-    def quarantine_facts(self) -> list[Fact]:
-        return [f for f, _ in self.quarantine._facts]
+    def _corroborated(self, held: dict) -> Fact | None:
+        """The held fact if it can now be trusted, otherwise None."""
+        if held["reason"].startswith("extractor"):
+            return None  # it failed citation checking; more sources cannot fix that
+        doc = self.ledger.get(held["doc_id"])
+        fact = self.quarantine.find_fact(held["doc_id"], held["event"], held["ticker"])
+        if not doc or not fact or fact in self.accepted or self.quarantine.hold_reason(fact, doc) is not None:
+            return None
+        return fact
 
     def facts_for(self, ticker: str) -> list[Fact]:
         out = []

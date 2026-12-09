@@ -56,7 +56,11 @@ class Quarantine:
             and d.doc_id != exclude_doc
         }
 
-    def _judge(self, fact: Fact, doc: Document) -> str | None:
+    def find_fact(self, doc_id: str, event_type: str, ticker: str) -> Fact | None:
+        """A remembered fact, used to re-judge something that was held earlier."""
+        return next((f for f, _ in self._facts if (f.doc_id, f.event_type, f.ticker) == (doc_id, event_type, ticker)), None)
+
+    def hold_reason(self, fact: Fact, doc: Document) -> str | None:
         """Return None if the fact is trusted, else the reason it is held."""
         t = int(doc.tier)
         if fact.event_type in HIGH_IMPACT:
@@ -151,7 +155,7 @@ class Quarantine:
             if res.hype and eff_tier >= Tier.SOCIAL:
                 out.held.append(HeldFact(fact, "coordinated-hype language from a low-trust source"))
                 continue
-            reason = self._judge(fact, doc)
+            reason = self.hold_reason(fact, doc)
             if reason is None:
                 out.accepted.append(fact)
                 self._facts.append((fact, doc))
@@ -160,5 +164,4 @@ class Quarantine:
                 # held facts do not count as corroboration for each other unless credible
                 if doc.tier <= Tier.AGGREGATOR and not doc.tainted:
                     self._facts.append((fact, doc))
-        # TODO: promote earlier held facts once a later source corroborates them
         return out

@@ -81,40 +81,12 @@ def _serve_dashboard(app: FastAPI) -> None:
         return FileResponse(dist / "index.html")
 
 
-def create_app(
-    source: PriceSource | None = None,
-    desk: Desk | None = None,
-    watch: bool = False,
-    watch_interval: float = 60.0,
-    llm: ChatClient | None = None,
-) -> FastAPI:
-    src = source or (SyntheticSource() if os.getenv("SIGNAL_SOURCE") == "synthetic" else YFinanceSource())
-    desk = desk or _build_desk(llm)
-    tickers = list(UNIVERSE.values())[:15]  # background watch list; any ticker can be analysed on demand
-    watcher = PriceWatcher(src, desk, tickers, interval_s=watch_interval)
-    analyzer = Analyzer(desk, src, BACKEND / ".cache" / "forecast_log.jsonl")
-    news = NewsIngestor(desk, tickers)
-    report_path = BACKEND / "forecast_report.json"
-
-    @asynccontextmanager
-    async def lifespan(_app: FastAPI):
-        task = asyncio.create_task(watcher.run()) if watch else None
-        if os.getenv("SIGNAL_PREWARM", "1" if llm else "0") == "1":  # debate the watchlist once so the first dashboard load is cached
-            asyncio.get_running_loop().run_in_executor(None, analyzer.run_quietly, WATCH8)
-        yield
-        if task:
-            task.cancel()
-
-    app = FastAPI(title="Signal research desk", lifespan=lifespan)
-    _add_security(app)
-    limited = [Depends(RateLimit(int(os.getenv("SIGNAL_RATE_LIMIT", "60"))))]
-    app.state.desk, app.state.watcher, app.state.source = desk, watcher, src
-
+def _add_system_routes(app: FastAPI, desk: Desk, watcher: PriceWatcher, analyzer: Analyzer, llm: ChatClient | None) -> None:
     @app.get("/api/health")
     def health():
         return {
             "ok": True,
-            "data_source": src.name,
+            "data_source": analyzer.source.name,
             "watching": watcher.running,
             "docs": len(desk.ledger.all()),
             "llm": f"{llm.model} via {llm.base_url}" if llm else "offline rules (no API key set)",
@@ -136,6 +108,8 @@ def create_app(
             raise HTTPException(404, "unknown ticker")
         return analyzer.price_series(ticker)
 
+
+def _add_feed_routes(app: FastAPI, desk: Desk, news: NewsIngestor, limited: list) -> None:
     @app.post("/api/ingest", dependencies=limited)
     def ingest(body: IngestBody):
         res = desk.ingest(source=body.source, tier=_tier(body.tier, body.source), text=body.text, title=body.title, url=body.url)
@@ -151,6 +125,10 @@ def create_app(
     def news_refresh(max_items: int = 16, per_company: int = 3):
         return news.refresh(max_items, per_company)
 
+
+def _add_forecast_routes(app: FastAPI, analyzer: Analyzer, tickers: list[str], limited: list) -> None:
+    report_path = BACKEND / "forecast_report.json"
+
     @app.get("/api/forecast/scorecard")
     def scorecard():
         """Walk-forward backtest of the forecast models plus a count of live forecasts logged for later scoring."""
@@ -161,6 +139,8 @@ def create_app(
     def analyze(body: AnalyzeBody | None = None):
         return analyzer.run(body.tickers if body and body.tickers else tickers, body.deep if body else None)
 
+
+def _add_ledger_routes(app: FastAPI, desk: Desk) -> None:
     @app.get("/api/doc/{doc_id}")
     def doc(doc_id: str):
         d = desk.ledger.get(doc_id)
@@ -200,6 +180,8 @@ def create_app(
             raise HTTPException(404, "no such document")
         return {**p, "valid": desk.ledger.verify_proof(p)}
 
+
+def _add_watch_routes(app: FastAPI, watcher: PriceWatcher, limited: list) -> None:
     @app.get("/api/alerts")
     def alerts():
         return list(watcher.alerts)
@@ -226,7 +208,40 @@ def create_app(
 
         return StreamingResponse(events(), media_type="text/event-stream")
 
-    _serve_dashboard(app)
+
+def create_app(
+    source: PriceSource | None = None,
+    desk: Desk | None = None,
+    watch: bool = False,
+    watch_interval: float = 60.0,
+    llm: ChatClient | None = None,
+) -> FastAPI:
+    src = source or (SyntheticSource() if os.getenv("SIGNAL_SOURCE") == "synthetic" else YFinanceSource())
+    desk = desk or _build_desk(llm)
+    tickers = list(UNIVERSE.values())[:15]  # background watch list; any ticker can be analysed on demand
+    watcher = PriceWatcher(src, desk, tickers, interval_s=watch_interval)
+    analyzer = Analyzer(desk, src, BACKEND / ".cache" / "forecast_log.jsonl")
+    news = NewsIngestor(desk, tickers)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        task = asyncio.create_task(watcher.run()) if watch else None
+        if os.getenv("SIGNAL_PREWARM", "1" if llm else "0") == "1":  # debate the watchlist once so the first dashboard load is cached
+            asyncio.get_running_loop().run_in_executor(None, analyzer.run_quietly, WATCH8)
+        yield
+        if task:
+            task.cancel()
+
+    app = FastAPI(title="Signal research desk", lifespan=lifespan)
+    _add_security(app)
+    limited = [Depends(RateLimit(int(os.getenv("SIGNAL_RATE_LIMIT", "60"))))]
+    app.state.desk, app.state.watcher, app.state.source = desk, watcher, src
+    _add_system_routes(app, desk, watcher, analyzer, llm)
+    _add_feed_routes(app, desk, news, limited)
+    _add_forecast_routes(app, analyzer, tickers, limited)
+    _add_ledger_routes(app, desk)
+    _add_watch_routes(app, watcher, limited)
+    _serve_dashboard(app)  # last: its catch-all route must not shadow the API
     return app
 
 
