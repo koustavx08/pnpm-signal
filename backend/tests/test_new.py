@@ -184,6 +184,7 @@ def test_watcher_ignores_nan_quotes():
 
 def test_monte_carlo_reports_max_drawdown():
     from signal_core.mc import simulate
+
     r = simulate({"A": 0.1, "B": 0.1}, {"A": 1.0, "B": 1.2}, {"A": 0.3, "B": 0.35}, lambda t: "X", paths=5000)
     assert 0 < r["mdd_median"] <= r["mdd95"] and 0 <= r["p_mdd_breach"] <= 1
 
@@ -207,6 +208,7 @@ def test_rate_limiter_blocks_instead_of_rejecting():
     import time
 
     from signal_core.llm_client import RateLimiter
+
     rl = RateLimiter(2)
     assert rl.n == 2
     rl.stamps = [time.monotonic() - 59.8] * 2  # window is full; the oldest slot frees up in ~0.2s
@@ -232,7 +234,9 @@ def test_only_deep_tickers_get_the_ai_debate():
             return []
 
     d = Desk(agents=[Stub()])
-    d.ingest(source="rbi.org.in", tier=Tier.EXCHANGE, text="The RBI raises repo rate by 25 basis points to 6.75 per cent, citing inflation.")
+    d.ingest(
+        source="rbi.org.in", tier=Tier.EXCHANGE, text="The RBI raises repo rate by 25 basis points to 6.75 per cent, citing inflation."
+    )
     s = pd.Series(100 * np.cumprod(1 + np.random.default_rng(1).normal(0, 0.01, 300)), index=pd.bdate_range(end="2026-12-08", periods=300))
     a = d.analyze({"TCS.NS": s, "INFY.NS": s}, s, "test", deep={"TCS.NS"})
     assert calls == ["TCS.NS"] and a.theses["TCS.NS"].engine == "ai" and a.theses["INFY.NS"].engine == "rules"

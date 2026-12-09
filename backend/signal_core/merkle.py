@@ -4,6 +4,7 @@ Gives each document an inclusion proof against a single root hash, so a third
 party can verify "this document was in the ledger when the root was published"
 without trusting us or seeing the rest of the ledger.
 """
+
 from __future__ import annotations
 
 import hashlib

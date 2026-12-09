@@ -6,6 +6,7 @@ Equities are close to efficient, so predictions are shrunk toward 0.5 and bounde
 to [0.35, 0.65]. The model is only `trusted` if it beats a constant 0.5 forecaster
 on held-out data; otherwise the desk falls back to the transparent heuristic.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -83,10 +84,15 @@ class MLBaseline:
         brier_const = float(np.mean((0.5 - y) ** 2))
         auc = float(roc_auc_score(y, p_te))
         self.report = {
-            "n_train": len(tr), "n_test": len(te), "tickers": len(panel),
-            "train_end": str(purge.date()), "test_start": str(cutoff.date()),
-            "brier": round(brier, 4), "brier_const_0.5": round(brier_const, 4),
-            "auc": round(auc, 3), "beats_baseline": brier < brier_const and auc > 0.52,
+            "n_train": len(tr),
+            "n_test": len(te),
+            "tickers": len(panel),
+            "train_end": str(purge.date()),
+            "test_start": str(cutoff.date()),
+            "brier": round(brier, 4),
+            "brier_const_0.5": round(brier_const, 4),
+            "auc": round(auc, 3),
+            "beats_baseline": brier < brier_const and auc > 0.52,
         }
         self.trusted = bool(self.report["beats_baseline"])
         # refit on everything for deployment; the held-out report above remains the honest estimate

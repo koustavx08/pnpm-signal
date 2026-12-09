@@ -5,6 +5,7 @@ structured `Fact`s. It has no tools and its output is re-verified by code.
 `MockExtractor` is a deterministic offline stand-in so the whole pipeline (and
 the test-suite) runs without an API key. `ClaudeExtractor` is added when a key exists.
 """
+
 from __future__ import annotations
 
 import re
@@ -31,6 +32,8 @@ def _rate_event(s: str) -> str | None:
         return None
     up, down = bool(_UP.search(s)), bool(_DOWN.search(s))
     return "rate_hike" if up and not down else "rate_cut" if down and not up else None
+
+
 _SENT = re.compile(r"(?<=[.!?])\s+|\n+")
 
 

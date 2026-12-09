@@ -5,6 +5,7 @@ probability bounded to [0.45, 0.55] (unvalidated: see baseline_prob). The Judge 
 bounded amount from verified evidence. A walk-forward backtest/calibration module
 validates the mapping (see backtest()).
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -69,7 +70,18 @@ def backtest(prices: pd.Series, index: pd.Series, step: int = 10) -> dict:
     for lo, hi in zip(bins[:-1], bins[1:]):
         mask = (p >= lo) & (p <= hi)
         if mask.sum():
-            table.append({"bin": f"{lo:.2f}-{hi:.2f}", "n": int(mask.sum()),
-                          "mean_pred": round(float(p[mask].mean()), 3), "hit_rate": round(float(y[mask].mean()), 3)})
-    return {"n": len(p), "brier": round(brier, 4), "brier_baseline_0.5": round(base, 4),
-            "beats_baseline": brier < base, "reliability": table}
+            table.append(
+                {
+                    "bin": f"{lo:.2f}-{hi:.2f}",
+                    "n": int(mask.sum()),
+                    "mean_pred": round(float(p[mask].mean()), 3),
+                    "hit_rate": round(float(y[mask].mean()), 3),
+                }
+            )
+    return {
+        "n": len(p),
+        "brier": round(brier, 4),
+        "brier_baseline_0.5": round(base, 4),
+        "beats_baseline": brier < base,
+        "reliability": table,
+    }

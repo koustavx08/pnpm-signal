@@ -4,6 +4,7 @@
 Companies outside this table are still processed by the pipeline (as OTHER:<name>) and
 shown as outside the watchlist; they are never silently ignored.
 """
+
 from __future__ import annotations
 
 import re
@@ -83,10 +84,9 @@ _PATTERNS = _compile()
 
 def find_entities(text: str) -> list[tuple[str, str]]:
     """Companies mentioned in `text` as (canonical name, ticker). Longest match wins on overlaps."""
-    hits = []
+    hits: list[tuple[int, int, int, str, str]] = []
     for pat, name, ticker, n in _PATTERNS:
-        for m in pat.finditer(text):
-            hits.append((m.start(), m.end(), n, name, ticker))
+        hits.extend((m.start(), m.end(), n, name, ticker) for m in pat.finditer(text))
     hits.sort(key=lambda h: (-h[2], h[0]))
     taken: list[tuple[int, int]] = []
     found: dict[str, str] = {}

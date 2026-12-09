@@ -4,6 +4,7 @@
 is deterministic fake data for offline tests and demos; it always labels itself
 "synthetic-demo" so no result can be mistaken for real market data.
 """
+
 from __future__ import annotations
 
 import time
@@ -79,8 +80,7 @@ class YFinanceSource:
         today = intra.index[-1].date()
         prev = daily[daily.index.date < today]
         prev_close = float(prev.iloc[-1] if len(prev) else daily.iloc[-2])
-        return Quote(ticker=ticker, price=float(intra.iloc[-1]), prev_close=prev_close,
-                     ts=str(intra.index[-1]), source=self.name)
+        return Quote(ticker=ticker, price=float(intra.iloc[-1]), prev_close=prev_close, ts=str(intra.index[-1]), source=self.name)
 
 
 class SyntheticSource:
@@ -101,5 +101,6 @@ class SyntheticSource:
     def quote(self, ticker: str) -> Quote:
         h = self.history(ticker)
         prev = float(h.iloc[-1])
-        return Quote(ticker=ticker, price=prev * (1 + self.shock.get(ticker, 0.0)), prev_close=prev,
-                     ts="2026-12-09T10:00:00+05:30", source=self.name)
+        return Quote(
+            ticker=ticker, price=prev * (1 + self.shock.get(ticker, 0.0)), prev_close=prev, ts="2026-12-09T10:00:00+05:30", source=self.name
+        )

@@ -8,12 +8,13 @@ the market-data provider, not a document claim.
 These are deterministic offline implementations. `LLMAgent` variants plug in behind
 the same `argue()` interface once an API key is available.
 """
+
 from __future__ import annotations
 
 import math
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel
 
@@ -74,7 +75,8 @@ class Agent(Protocol):
 def _arg_from_fact(agent: str, stance: Stance, f: Fact, sentiment: float) -> Argument:
     w = IMPACT.get(f.event_type, 0.3) * abs(sentiment)
     return Argument(
-        agent=agent, stance=stance,
+        agent=agent,
+        stance=stance,
         text=f"{f.entity}: {f.event_type.replace('_', ' ')}. {f.summary}",
         claims=[Claim(text=f.summary, doc_id=f.doc_id, quote=f.quote)],
         weight=w if stance == "bull" else -w,
@@ -88,8 +90,15 @@ class BullAgent:
         out = [_arg_from_fact(self.name, "bull", f, s) for f in facts if (s := fact_sentiment(f)) > 0]
         mom = next((m for m in metrics if m.name == "excess_momentum_63d"), None)
         if mom and mom.value > 0:
-            out.append(Argument(agent=self.name, stance="bull", metrics=[mom], weight=0.15,
-                                text=f"Price momentum is {mom.value:+.1%} vs the Nifty over ~3 months."))
+            out.append(
+                Argument(
+                    agent=self.name,
+                    stance="bull",
+                    metrics=[mom],
+                    weight=0.15,
+                    text=f"Price momentum is {mom.value:+.1%} vs the Nifty over ~3 months.",
+                )
+            )
         return out
 
     def rebut(self, ticker, facts, metrics, opening):
@@ -98,8 +107,17 @@ class BullAgent:
         if bear and not mine:
             return [_concede(self.name, "bull", "bear", "Bull concedes: no verified positive evidence answers the bear's cited facts.")]
         if len(_docs(bear)) == 1 and bear:
-            return [Argument(agent=self.name, stance="bull", text="The bear case rests on a single document; it has not been confirmed by a second source.",
-                             weight=0.03, round=2, kind="rebuttal", replies_to="bear")]
+            return [
+                Argument(
+                    agent=self.name,
+                    stance="bull",
+                    text="The bear case rests on a single document; it has not been confirmed by a second source.",
+                    weight=0.03,
+                    round=2,
+                    kind="rebuttal",
+                    replies_to="bear",
+                )
+            ]
         return []
 
 
@@ -110,8 +128,15 @@ class BearAgent:
         out = [_arg_from_fact(self.name, "bear", f, s) for f in facts if (s := fact_sentiment(f)) < 0]
         mom = next((m for m in metrics if m.name == "excess_momentum_63d"), None)
         if mom and mom.value < 0:
-            out.append(Argument(agent=self.name, stance="bear", metrics=[mom], weight=-0.15,
-                                text=f"Price momentum is {mom.value:+.1%} vs the Nifty over ~3 months."))
+            out.append(
+                Argument(
+                    agent=self.name,
+                    stance="bear",
+                    metrics=[mom],
+                    weight=-0.15,
+                    text=f"Price momentum is {mom.value:+.1%} vs the Nifty over ~3 months.",
+                )
+            )
         return out
 
     def rebut(self, ticker, facts, metrics, opening):
@@ -120,8 +145,17 @@ class BearAgent:
         if bull and not mine:
             return [_concede(self.name, "bear", "bull", "Bear concedes: no verified negative evidence answers the bull's cited facts.")]
         if len(_docs(bull)) == 1 and bull:
-            return [Argument(agent=self.name, stance="bear", text="The bull case rests on a single document; it has not been confirmed by a second source.",
-                             weight=-0.03, round=2, kind="rebuttal", replies_to="bull")]
+            return [
+                Argument(
+                    agent=self.name,
+                    stance="bear",
+                    text="The bull case rests on a single document; it has not been confirmed by a second source.",
+                    weight=-0.03,
+                    round=2,
+                    kind="rebuttal",
+                    replies_to="bull",
+                )
+            ]
         return []
 
 
@@ -146,17 +180,39 @@ class RiskAgent:
         vol = next((m for m in metrics if m.name == "annual_vol"), None)
         out: list[Argument] = []
         if vol and vol.value > 0.35:
-            out.append(Argument(agent=self.name, stance="risk", metrics=[vol], weight=-0.10,
-                                text=f"Annualised volatility is high at {vol.value:.0%}; outcomes are widely dispersed."))
+            out.append(
+                Argument(
+                    agent=self.name,
+                    stance="risk",
+                    metrics=[vol],
+                    weight=-0.10,
+                    text=f"Annualised volatility is high at {vol.value:.0%}; outcomes are widely dispersed.",
+                )
+            )
         if not facts:
-            out.append(Argument(agent=self.name, stance="risk", weight=-0.05,
-                                text="No verified evidence supports a directional view; the forecast stays near the base rate."))
+            out.append(
+                Argument(
+                    agent=self.name,
+                    stance="risk",
+                    weight=-0.05,
+                    text="No verified evidence supports a directional view; the forecast stays near the base rate.",
+                )
+            )
         return out
 
     def rebut(self, ticker, facts, metrics, opening):
         if _opp(opening, "bull") and _opp(opening, "bear"):
-            return [Argument(agent=self.name, stance="risk", text="Verified evidence points both ways, so the range is wider and the forecast stays close to the base rate.",
-                             weight=-0.02, round=2, kind="rebuttal", replies_to="judge")]
+            return [
+                Argument(
+                    agent=self.name,
+                    stance="risk",
+                    text="Verified evidence points both ways, so the range is wider and the forecast stays close to the base rate.",
+                    weight=-0.02,
+                    round=2,
+                    kind="rebuttal",
+                    replies_to="judge",
+                )
+            ]
         return []
 
 
@@ -187,7 +243,7 @@ class Judge:
     max_adjust: float = 0.10
     gain: float = 0.08
     entails: object = None  # optional (claim, quote) -> bool
-    narrator: object = None  # optional: .write(ticker, p, direction, kept) -> str | None
+    narrator: Any = None  # optional: .write(ticker, p, direction, kept) -> str | None
 
     def decide(self, ticker: str, prior: float, arguments: list[Argument]) -> Thesis:
         kept: list[Argument] = []
@@ -208,15 +264,25 @@ class Judge:
         p = max(0.05, min(0.95, prior + adj))
         n_ev = sum(len(a.claims) for a in kept)
         w = 0.15 / math.sqrt(1 + n_ev)
-        direction = "outperform" if p > 0.55 else "underperform" if p < 0.45 else "neutral"
+        direction: Literal["outperform", "underperform", "neutral"] = (
+            "outperform" if p > 0.55 else "underperform" if p < 0.45 else "neutral"
+        )
         ok_count = sum(r.ok for r in verified)
         acc = ok_count / len(verified) if verified else 1.0
         return Thesis(
-            ticker=ticker, prior=round(prior, 3), adjustment=round(adj, 3), probability=round(p, 3),
-            interval=(round(max(0.0, p - w), 3), round(min(1.0, p + w), 3)), direction=direction,
-            thesis=self._write(ticker, p, direction, kept), accepted_arguments=kept,
-            dropped_arguments=dropped, verified=verified, citation_accuracy=round(acc, 3),
-            reasoning=self._reason(ticker, p, direction, kept), rounds=max((a.round for a in kept), default=1),
+            ticker=ticker,
+            prior=round(prior, 3),
+            adjustment=round(adj, 3),
+            probability=round(p, 3),
+            interval=(round(max(0.0, p - w), 3), round(min(1.0, p + w), 3)),
+            direction=direction,
+            thesis=self._write(ticker, p, direction, kept),
+            accepted_arguments=kept,
+            dropped_arguments=dropped,
+            verified=verified,
+            citation_accuracy=round(acc, 3),
+            reasoning=self._reason(ticker, p, direction, kept),
+            rounds=max((a.round for a in kept), default=1),
         )
 
     def _reason(self, ticker, p, direction, kept) -> str:

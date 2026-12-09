@@ -1,11 +1,10 @@
-line-length = 160
+line-length = 140
 target-version = "py311"
 extend-exclude = [".cache"]
 
 [lint]
-select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "C4", "PIE", "RET", "PERF"]
 ignore = [
-  "E501",   # long lines: the codebase favours dense one-liners with trailing explanations
   "S101",   # assert in tests
   "S311",   # random is used for seeded simulation, not security
   "S110", "S112",  # best-effort fallbacks (a bad feed item or a log write must not break a request)

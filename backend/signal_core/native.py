@@ -4,6 +4,7 @@ Everything here is optional: if the library is missing, fails to load, or SIGNAL
 `available()` is False and callers use their pure-Python implementations. Behaviour is
 checked for parity against those implementations in tests/test_native.py.
 """
+
 from __future__ import annotations
 
 import ctypes

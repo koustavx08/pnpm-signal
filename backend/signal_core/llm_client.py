@@ -4,6 +4,7 @@ Gemini's OpenAI endpoint, OpenRouter or Ollama by changing LLM_BASE_URL).
 Configuration comes from environment variables or a local .env file, never from code:
   NVIDIA_API_KEY (or LLM_API_KEY / GROQ_API_KEY), LLM_MODEL, LLM_BASE_URL
 """
+
 from __future__ import annotations
 
 import json
@@ -16,7 +17,9 @@ from pathlib import Path
 import httpx
 
 DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
-DEFAULT_MODEL = "minimaxai/minimax-m3.1-flash"  # verify with scripts/check_llm.py: provider model names change (gpt-oss-120b is gone from NIM)
+DEFAULT_MODEL = (
+    "minimaxai/minimax-m3.1-flash"  # verify with scripts/check_llm.py: provider model names change (gpt-oss-120b is gone from NIM)
+)
 
 
 class LLMError(RuntimeError):
@@ -28,7 +31,8 @@ class RateLimiter:
     so callers block here instead of being rejected (a rejected call costs a request and falls back to a slower model)."""
 
     def __init__(self, per_minute: float):
-        self.n, self.stamps, self.lock = max(1, int(per_minute)), [], threading.Lock()
+        self.n, self.lock = max(1, int(per_minute)), threading.Lock()
+        self.stamps: list[float] = []
 
     def acquire(self) -> None:
         while True:
@@ -42,7 +46,7 @@ class RateLimiter:
             time.sleep(max(0.05, wait))
 
 
-def load_dotenv(*paths: str) -> None:
+def load_dotenv(*paths: str | Path) -> None:
     """Tiny .env loader (no dependency). Existing environment variables win."""
     for p in paths:
         f = Path(p)
@@ -57,9 +61,19 @@ def load_dotenv(*paths: str) -> None:
 
 
 class ChatClient:
-    def __init__(self, api_key: str, model: str = DEFAULT_MODEL, base_url: str = DEFAULT_BASE_URL, *,
-                 timeout: float = 90.0, max_retries: int = 3, backoff: float = 1.5, transport: httpx.BaseTransport | None = None,
-                 fallbacks: list[str] | None = None, rpm: float | None = None):
+    def __init__(
+        self,
+        api_key: str,
+        model: str = DEFAULT_MODEL,
+        base_url: str = DEFAULT_BASE_URL,
+        *,
+        timeout: float = 90.0,
+        max_retries: int = 3,
+        backoff: float = 1.5,
+        transport: httpx.BaseTransport | None = None,
+        fallbacks: list[str] | None = None,
+        rpm: float | None = None,
+    ):
         # reasoning models (Kimi, GLM) take 20-50s per call, so the timeout is generous; fallbacks are tried in order
         self.model, self.base_url = model, base_url.rstrip("/")
         self.fallbacks = [m for m in (fallbacks or []) if m != model]
@@ -109,7 +123,9 @@ class ChatClient:
         # reasoning models spend tokens thinking before the JSON: a cap is only a ceiling, so leave headroom
         max_tokens += 2500
         body = {
-            "model": model, "temperature": 0, "max_tokens": max_tokens,
+            "model": model,
+            "temperature": 0,
+            "max_tokens": max_tokens,
             "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
@@ -161,8 +177,10 @@ class PromptGuard:
         try:
             if self.client.limiter:
                 self.client.limiter.acquire()
-            r = self.client._http.post(f"{self.client.base_url}/chat/completions",
-                                       json={"model": self.model, "messages": [{"role": "user", "content": text[:2000]}]})
+            r = self.client._http.post(
+                f"{self.client.base_url}/chat/completions",
+                json={"model": self.model, "messages": [{"role": "user", "content": text[:2000]}]},
+            )
             if r.status_code != 200:
                 raise ValueError(r.status_code)
             return float(r.json()["choices"][0]["message"]["content"])

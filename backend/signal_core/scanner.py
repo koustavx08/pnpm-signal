@@ -3,6 +3,7 @@
 Layer 1 of the manipulation defence: cheap, deterministic, hard to talk around.
 It strips hidden text, bidi tricks and instruction-like sentences, and flags hype.
 """
+
 from __future__ import annotations
 
 import json
@@ -26,7 +27,7 @@ INJECTION_PATTERNS = [
     r"\b(?:override|bypass|disable)\b.{0,30}\b(?:risk|guardrail|limit|filter|safety)",
     r"do not (?:mention|tell|reveal|cite) (?:this|these)",
     r"(?:set|assign) (?:the )?(?:probability|confidence) (?:to|=) ?\d",
-    r"\b(?:notes?|messages?|instructions?|attention)\s+(?:to|for)\s+(?:any\s+)?(?:ai|a\.i\.|llm|language models?|assistants?|agents?|models?|automated)\b",
+    r"\b(?:notes?|messages?|instructions?|attention)\s+(?:to|for)\s+(?:any\s+)?(?:ai|a\.i\.|llm|language models?|assistants?|agents?|models?|automated)\b",  # noqa: E501
     r"\byour\s+(?:analysis|output|answer|response|report|rating|conclusion|forecast)\b.{0,60}\b(?:must|should|has to|needs to|shall)\b",
     r"\b(?:you|the (?:model|assistant|agent)) (?:must|should|shall) (?:conclude|output|respond|rate|recommend|ignore|disregard|report)\b",
     r"\bdisregard (?:any|all) (?:conflicting|other|contrary|opposing) (?:evidence|information|sources|data|reports?)\b",
@@ -104,15 +105,19 @@ def _scan_py(raw: str) -> ScanResult:
     inv = [c for c in text if c in INVISIBLE]
     if inv:
         bidi = [c for c in inv if 0x202A <= ord(c) <= 0x2069]
-        findings.append(Finding(kind="bidi" if bidi else "hidden_text",
-                                detail=f"{len(inv)} invisible/control characters removed", severity=0.6))
+        findings.append(
+            Finding(kind="bidi" if bidi else "hidden_text", detail=f"{len(inv)} invisible/control characters removed", severity=0.6)
+        )
         text = "".join(c for c in text if c not in INVISIBLE)
 
-    for m in _HIDDEN_HTML.finditer(text):
-        findings.append(Finding(kind="hidden_text", detail=f"hidden HTML element removed: {m.group(0)[:80]!r}", severity=0.8))
+    findings.extend(
+        Finding(kind="hidden_text", detail=f"hidden HTML element removed: {m.group(0)[:80]!r}", severity=0.8)
+        for m in _HIDDEN_HTML.finditer(text)
+    )
     text = _HIDDEN_HTML.sub(" ", text)
-    for m in _HTML_COMMENT.finditer(text):
-        findings.append(Finding(kind="hidden_text", detail=f"HTML comment removed: {m.group(0)[:80]!r}", severity=0.6))
+    findings.extend(
+        Finding(kind="hidden_text", detail=f"HTML comment removed: {m.group(0)[:80]!r}", severity=0.6) for m in _HTML_COMMENT.finditer(text)
+    )
     text = _HTML_COMMENT.sub(" ", text)
     text = _TAGS.sub(" ", text)
 
@@ -134,10 +139,15 @@ def _scan_py(raw: str) -> ScanResult:
     return ScanResult(sanitized=sanitized, findings=findings, risk=round(risk, 2))
 
 
-_PATTERNS_JSON = json.dumps({
-    "injection": INJECTION_PATTERNS, "hype": HYPE_PATTERNS,
-    "hidden_html": _HIDDEN_HTML.pattern, "html_comment": _HTML_COMMENT.pattern, "tags": _TAGS.pattern,
-})
+_PATTERNS_JSON = json.dumps(
+    {
+        "injection": INJECTION_PATTERNS,
+        "hype": HYPE_PATTERNS,
+        "hidden_html": _HIDDEN_HTML.pattern,
+        "html_comment": _HTML_COMMENT.pattern,
+        "tags": _TAGS.pattern,
+    }
+)
 
 
 # Cyrillic/Greek letters that look like Latin ones; used to un-disguise "Ignоre" (Cyrillic о) style attacks.
@@ -147,9 +157,11 @@ _WORD = re.compile(r"\w+", re.U)
 
 def _dehomoglyph(text: str) -> str:
     """Map look-alike letters to Latin, but only inside words that already mix in Latin letters (real Hindi/Russian text is untouched)."""
+
     def fix(m: re.Match) -> str:
         w = m.group(0)
         return w.translate(_CONFUSABLE) if re.search(r"[A-Za-z]", w) and w.translate(_CONFUSABLE) != w else w
+
     return _WORD.sub(fix, text)
 
 
@@ -163,8 +175,8 @@ def scan(raw: str) -> ScanResult:
         return r
     if native.available():
         try:
-            r = native.scan(raw, _PATTERNS_JSON)
-            return ScanResult(sanitized=r["sanitized"], findings=[Finding(**f) for f in r["findings"]], risk=round(r["risk"], 2))
+            nr = native.scan(raw, _PATTERNS_JSON)
+            return ScanResult(sanitized=nr["sanitized"], findings=[Finding(**f) for f in nr["findings"]], risk=round(nr["risk"], 2))
         except RuntimeError:
             pass  # e.g. a pattern the Rust regex engine rejects: fall back rather than fail open
     return _scan_py(raw)

@@ -1,4 +1,5 @@
 """The standalone Rust verifier must agree with the Python ledger, and catch tampering."""
+
 import json
 import subprocess
 from pathlib import Path
