@@ -1,4 +1,4 @@
-# Single-service image: React dashboard + FastAPI + Rust core.  docker build -t signal . && docker run -p 8000:8000 -e GROQ_API_KEY=... signal
+# Single-service image: React dashboard + FastAPI + Rust core.  docker build -t signal . && docker run -p 8000:8000 -e NVIDIA_API_KEY=... signal
 FROM node:20-slim AS web
 WORKDIR /web
 COPY frontend/package*.json ./
@@ -20,6 +20,9 @@ COPY --from=web /web/dist frontend/dist
 COPY --from=core /core/target/release/libsignal_native.so rust/signal_native/target/release/libsignal_native.so
 COPY --from=core /core/target/release/signal_verify rust/signal_native/target/release/signal_verify
 ENV PORT=8000 PYTHONUNBUFFERED=1
+# run unprivileged; the app only needs to write backend/.cache (forecast log)
+RUN useradd --create-home --uid 10001 app && mkdir -p /app/backend/.cache && chown -R app /app/backend/.cache
+USER app
 WORKDIR /app/backend
 EXPOSE 8000
 CMD ["sh", "-c", "uvicorn signal_core.api:app --host 0.0.0.0 --port ${PORT}"]

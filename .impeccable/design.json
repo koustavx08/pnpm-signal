@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T00:00:00Z",
+  "title": "Design System: Signal",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Hot Signal Orange", "canonical": "#ff2f00", "tonalRamp": ["#330900", "#661300", "#991c00", "#cc2600", "#ff2f00", "#ff5230", "#ff9a80", "#ffd6cc"] },
+      "ground": { "role": "neutral", "displayName": "Void Black", "canonical": "#000000", "tonalRamp": ["#000000", "#050505", "#0a0a0b", "#121214", "#2a2a2d", "#4a4a4f", "#a1a1a6", "#f5f5f7"] },
+      "ink": { "role": "neutral", "displayName": "Off-White Ink", "canonical": "#f5f5f7", "tonalRamp": ["#2a2a2d", "#4a4a4f", "#707076", "#9d9da3", "#a1a1a6", "#d0d0d4", "#f5f5f7", "#ffffff"] },
+      "gain": { "role": "status", "displayName": "Gain Green", "canonical": "#38d996", "tonalRamp": ["#0b2c1e", "#145a3d", "#1d8a5c", "#2bb479", "#38d996", "#6ee5b4", "#a4f0d0", "#dbf9ec"] },
+      "loss": { "role": "status", "displayName": "Loss Rose", "canonical": "#ff6b8b", "tonalRamp": ["#33141c", "#66283a", "#993c57", "#cc5073", "#ff6b8b", "#ff93aa", "#ffb8c7", "#ffe0e7"] },
+      "held": { "role": "status", "displayName": "Held Amber", "canonical": "#ffc247", "tonalRamp": ["#33270e", "#664e1c", "#99752a", "#cc9b38", "#ffc247", "#ffd174", "#ffe0a2", "#fff0d1"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Wordmark, headings, probabilities and readouts. Martian Mono Variable, weight axis." },
+      "body": { "displayName": "Body", "purpose": "Reading text, data and labels. JetBrains Mono." }
+    },
+    "shadows": [
+      { "name": "device-lift", "value": "0 0 0 6px #0b0b0c, 0 1.5rem 3rem rgba(0,0,0,0.7)", "purpose": "Only elevated element: the hero device over the frame." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Pill hover, bracket snap (0.7s), range dot, mark flash." },
+      { "name": "ticker-run", "value": "55s linear infinite", "purpose": "Orange strip marquee; pauses on hover." },
+      { "name": "cursor-blink", "value": "1.1s steps(1) infinite", "purpose": "Block cursor in hero copy." }
+    ],
+    "breakpoints": [
+      { "name": "desk-collapse", "value": "1180px" },
+      { "name": "mobile", "value": "760px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Pill",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Orange pill CTA; the one primary action.",
+      "html": "<button class=\"ds-pill\">OPEN THE DESK</button>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;height:2.75rem;padding:0 1.4rem;border:0;border-radius:999px;background:#ff2f00;color:#000;font:700 .75rem/1 'Martian Mono Variable',monospace;letter-spacing:.08em;cursor:pointer;transition:transform .2s cubic-bezier(.16,1,.3,1),background .2s}.ds-pill:hover{background:#ff5230;transform:translateY(-1px)}.ds-pill:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Squared hairline control for secondary actions.",
+      "html": "<button class=\"ds-ghost\">RE-RUN ANALYSIS</button>",
+      "css": ".ds-ghost{background:transparent;color:#f5f5f7;border:1px solid #4a4a4f;border-radius:2px;padding:.55rem .9rem;font:500 .75rem 'JetBrains Mono',monospace;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;transition:background .15s,border-color .15s}.ds-ghost:hover{border-color:#f5f5f7;background:#121214}.ds-ghost:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Black field with strong hairline.",
+      "html": "<input class=\"ds-input\" placeholder=\"Paste a headline\" />",
+      "css": ".ds-input{width:100%;padding:.55rem .65rem;border:1px solid #4a4a4f;border-radius:2px;background:#000;color:#f5f5f7;font:400 .875rem 'JetBrains Mono',monospace}.ds-input::placeholder{color:#9d9da3}.ds-input:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Tab",
+      "kind": "nav",
+      "description": "Underline tab; active gets orange underline.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab on\">RESEARCH</button><button class=\"ds-tab\">PORTFOLIO</button></div>",
+      "css": ".ds-tabs{display:flex;gap:1.5rem;border-bottom:1px solid #2a2a2d}.ds-tab{border:0;background:none;padding:.95rem 0;margin-bottom:-1px;border-bottom:2px solid transparent;color:#a1a1a6;font:500 .75rem 'JetBrains Mono',monospace;letter-spacing:.06em;cursor:pointer}.ds-tab:hover{color:#f5f5f7;border-bottom-color:#4a4a4f}.ds-tab.on{color:#f5f5f7;border-bottom-color:#ff2f00}.ds-tab:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Citation Chip",
+      "kind": "chip",
+      "description": "Orange outline pill; filled when its passage is open.",
+      "html": "<span class=\"ds-chip\">[1] NSE filing</span> <span class=\"ds-chip on\">[2] RBI</span>",
+      "css": ".ds-chip{display:inline-block;padding:.1rem .6rem;border:1px solid #ff2f00;border-radius:999px;color:#ff2f00;font:500 .75rem 'JetBrains Mono',monospace;cursor:pointer}.ds-chip:hover{background:rgba(255,47,0,.12)}.ds-chip.on{background:#ff2f00;color:#000}"
+    },
+    {
+      "name": "Ticker Strip",
+      "kind": "custom",
+      "refersTo": "ticker-strip",
+      "description": "Orange band crossing the hero with scrolling events.",
+      "html": "<div class=\"ds-strip\"><b>01</b><span>VERIFIED</span><span>FILING CITED</span></div>",
+      "css": ".ds-strip{display:flex;align-items:center;gap:1.1rem;height:3.4rem;padding:0 1.5rem;background:#ff2f00;color:#000;border-block:1px solid #000;font:500 .75rem 'JetBrains Mono',monospace;letter-spacing:.05em}.ds-strip b{font:700 1.6rem/1 'Martian Mono Variable',monospace;letter-spacing:-.04em}"
+    },
+    {
+      "name": "Pipeline Cell",
+      "kind": "card",
+      "description": "Hairline grid cell with orange numeral.",
+      "html": "<div class=\"ds-cell\"><span class=\"ds-n\">03</span><h3>DEBATE</h3><p>Bull and Bear argue from cited passages.</p></div>",
+      "css": ".ds-cell{padding:1.25rem 1.25rem 1.5rem;border:1px solid #2a2a2d;min-height:13.5rem;display:flex;flex-direction:column;gap:.35rem;color:#f5f5f7;font-family:'JetBrains Mono',monospace}.ds-n{font:700 1.5rem/1 'Martian Mono Variable',monospace;color:#ff2f00;letter-spacing:-.04em}.ds-cell h3{margin:.6rem 0 0;font:600 1.0625rem 'Martian Mono Variable',monospace;text-transform:uppercase}.ds-cell p{margin:0;color:#a1a1a6;font-size:.75rem;line-height:1.7}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Viewfinder",
+    "overview": "Signal is a financial research desk treated as a precision camera. The promise is \"frame the evidence before you commit\", so structure comes from hairline frames, focus brackets and a spec-sheet grid rather than from cards and stat tiles. The ground is pure black, the ink is off-white, and a single hot orange carries every moment of emphasis. Direction was pinned by the user to the visual language of m-mode.cam and translated from a camera-spec landing page to a research desk.",
+    "keyCharacteristics": [
+      "Black ground, one orange, three separate status hues.",
+      "Hairline 1px frames and column dividers instead of cards.",
+      "All-monospace type, two families.",
+      "Pill primary action against squared 2px controls.",
+      "Orange ticker strip crossing the hero; blinking block cursor; snapping focus brackets.",
+      "Assets authored in code: SVG roundel mark, feTurbulence grain, seeded canvas dot cloud, CSS device. No raster files ship."
+    ],
+    "rules": [
+      { "name": "The One Orange Rule", "body": "Orange means brand, primary action, active state, cited passage, ticker. It never means loss or warning; those have their own hues.", "section": "colors" },
+      { "name": "The Black-On-Orange Rule", "body": "Any text placed on an orange fill is #000, never white.", "section": "colors" },
+      { "name": "The No Colour-Only Rule", "body": "Gain and loss always pair colour with sign or direction mark.", "section": "colors" },
+      { "name": "The Two Mono Rule", "body": "Display face for headings, readouts and numbers that matter; data face for everything else. No third family, no proportional face.", "section": "typography" },
+      { "name": "The Uppercase Chrome Rule", "body": "Uppercase with positive tracking is for labels and controls; running text stays sentence case.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Surfaces are flat at rest; only the device is lifted. Hover changes border or fill, not shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep orange for brand, primary action, active state, cited passage and the ticker only.",
+      "Do build structure from 1px hairlines (#2a2a2d, #4a4a4f) and column dividers.",
+      "Do set numbers and headings in Martian Mono, all else in JetBrains Mono.",
+      "Do pair gain/loss colour with a sign or direction mark.",
+      "Do author any new texture or imagery in code (SVG, canvas, CSS), as the shipped assets are.",
+      "Do honour prefers-reduced-motion: all animation and transition is switched off."
+    ],
+    "donts": [
+      "Don't use orange for loss, error or warning; use loss rose or held amber.",
+      "Don't introduce cards with radius and shadow, light backgrounds, a blue accent or a stat-card hero grid.",
+      "Don't add a proportional or serif face.",
+      "Don't put white text on orange."
+    ]
+  }
+}

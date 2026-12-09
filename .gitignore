@@ -1,18 +1,41 @@
+# Python
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
+.cache/
 *.db
+*.joblib
+
+# Secrets: keep .env.example, ignore everything else
 .env
+.env.*
+!.env.example
+
+# Node / build output
 node_modules/
 dist/
-graphify-out/
+*.tsbuildinfo
+
+# Rust
 target/
-*.joblib
-.cache/
-.api.log
-.vite.log
 rust/signal_native/target/
 *.dll
 *.so
 *.dylib
+
+# Local logs and tool state
+*.log
+.api.log
+.vite.log
+graphify-out/
+.serena/
+.claude/
+.impeccable/review/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
