@@ -77,7 +77,7 @@ The Shock Lab buttons use our own fixtures. The organisers' items go through the
 ## Data sources
 
 - **Prices and history:** [yfinance](https://github.com/ranaroussi/yfinance), which reads Yahoo Finance. Free, delayed, NSE tickers end in `.NS`, index `^NSEI`. Used under Yahoo's terms for personal and educational use.
-- **News, filings and messages:** supplied by the user or judges through the feed box and `POST /api/ingest`, plus the Shock Lab fixtures we wrote ourselves (clearly labelled "fixture"). **Signal does not yet scrape news or exchange announcements automatically.**
+- **News and regulator releases:** fetched over RSS by the "Fetch latest news and filings" button (`POST /api/news/refresh`): Google News search feeds per company, RBI press releases, SEBI releases, Economic Times and Moneycontrol. Each item's trust tier comes from its real publisher domain. Judges can also add items through the feed box and `POST /api/ingest`; the Shock Lab fixtures are our own and labelled "fixture".
 - **Synthetic data:** `SyntheticSource` generates fake prices for offline tests. It labels itself `synthetic-demo` everywhere, and the UI shows a "Demo data, not real prices" badge.
 
 ## Models and AI tools used (disclosure)
@@ -140,8 +140,8 @@ The suite covers the ledger and Merkle proofs, the verifier, the scanner (includ
 
 ## Honest results and limits
 
-- **The forecast has no demonstrated predictive skill.** On 5 years of real NSE data for 14 stocks, the trained ML model scored AUC 0.48 and did not beat a constant 50% forecaster, so the desk refuses to use it (`trusted: false`). The hand-written momentum heuristic also lost to 50% (Brier 0.258 vs 0.250), so its influence is limited to a ±0.05 tilt. The forecast's movement comes mainly from verified evidence in the feed. Reproduce with `backend/scripts/train_model.py`.
-- **No automatic news or filings ingestion yet.** Evidence enters through the feed box and API.
+- **The forecast has no demonstrated predictive skill, and we say so.** `backend/scripts/research_forecast.py` runs a 5-fold walk-forward test (purged by the 20-day label horizon) on ~10 years of 50 Nifty stocks, predicting "beats the median stock" from price, volume, sector-relative and cross-sectional rank features. Logistic regression scored AUC 0.509 and gradient boosting 0.508, beating a constant 50% forecast in only 3/5 and 1/5 folds. Neither is switched on. The desk abstains: forecasts sit near 50% and move only on verified evidence (bounded by the Judge) plus a +-0.05 momentum tilt. Results are in `backend/forecast_report.json` and shown in the dashboard. Live forecasts are logged to `backend/.cache/forecast_log.jsonl` so they can be scored after 4 weeks.
+- **News is headline-level.** Automatic fetching covers Google News RSS per company, RBI, SEBI and major business-press feeds. We read headlines and short summaries, not full filings or PDFs, so most items are correctly "held for corroboration". NSE/BSE announcement feeds are not wired in.
 - **The trust and scanner rules are heuristics,** tested against our own attack set. Unknown attacks may get through the pattern layer; the extractor sandbox, quote verification and corroboration rule are the backstops.
 - **Monte Carlo is a simple model** (normal shocks, independent factors) and understates tail risk.
 - **Hindi and the plain-words text are templated** from verified data, not model-written. Voice quality depends on the browser.

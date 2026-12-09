@@ -1,0 +1,170 @@
+{
+ "target": "beats the median Nifty 50 stock over 20 trading days",
+ "rows": 22719,
+ "stocks": 50,
+ "models": {
+  "logistic": {
+   "folds": [
+    {
+     "n": 2750,
+     "auc": 0.5186427768595041,
+     "brier": 0.24979375675931292,
+     "brier_const": 0.25,
+     "test_start": "2021-05-03"
+    },
+    {
+     "n": 2700,
+     "auc": 0.5126661179698216,
+     "brier": 0.2499902980255766,
+     "brier_const": 0.25,
+     "test_start": "2022-05-30"
+    },
+    {
+     "n": 2750,
+     "auc": 0.49596720661157023,
+     "brier": 0.25050985958887906,
+     "brier_const": 0.25,
+     "test_start": "2023-06-26"
+    },
+    {
+     "n": 2750,
+     "auc": 0.49143166942148764,
+     "brier": 0.25038864749233175,
+     "brier_const": 0.25,
+     "test_start": "2024-09-02"
+    },
+    {
+     "n": 2750,
+     "auc": 0.5248825123966943,
+     "brier": 0.2496238671109565,
+     "brier_const": 0.25,
+     "test_start": "2025-10-06"
+    }
+   ],
+   "auc_mean": 0.5087,
+   "auc_std": 0.0129,
+   "folds_beating_coin_flip": "3/5",
+   "reliability": [
+    {
+     "bin": "(0.0, 0.45]",
+     "n": 290,
+     "predicted": 0.44,
+     "actual": 0.597
+    },
+    {
+     "bin": "(0.45, 0.48]",
+     "n": 1522,
+     "predicted": 0.468,
+     "actual": 0.47
+    },
+    {
+     "bin": "(0.48, 0.5]",
+     "n": 1723,
+     "predicted": 0.49,
+     "actual": 0.504
+    },
+    {
+     "bin": "(0.5, 0.52]",
+     "n": 1564,
+     "predicted": 0.51,
+     "actual": 0.504
+    },
+    {
+     "bin": "(0.52, 0.55]",
+     "n": 1404,
+     "predicted": 0.533,
+     "actual": 0.509
+    },
+    {
+     "bin": "(0.55, 1.0]",
+     "n": 297,
+     "predicted": 0.561,
+     "actual": 0.468
+    }
+   ],
+   "verdict": "no reliable skill"
+  },
+  "gradient_boosting": {
+   "folds": [
+    {
+     "n": 2750,
+     "auc": 0.5129980826446281,
+     "brier": 0.25003811846200835,
+     "brier_const": 0.25,
+     "test_start": "2021-05-03"
+    },
+    {
+     "n": 2700,
+     "auc": 0.5031689986282578,
+     "brier": 0.2501518763193027,
+     "brier_const": 0.25,
+     "test_start": "2022-05-30"
+    },
+    {
+     "n": 2750,
+     "auc": 0.48276786776859504,
+     "brier": 0.2504107173041104,
+     "brier_const": 0.25,
+     "test_start": "2023-06-26"
+    },
+    {
+     "n": 2750,
+     "auc": 0.5108117685950413,
+     "brier": 0.2500894024173058,
+     "brier_const": 0.25,
+     "test_start": "2024-09-02"
+    },
+    {
+     "n": 2750,
+     "auc": 0.5324612231404958,
+     "brier": 0.24896163398836776,
+     "brier_const": 0.25,
+     "test_start": "2025-10-06"
+    }
+   ],
+   "auc_mean": 0.5084,
+   "auc_std": 0.0161,
+   "folds_beating_coin_flip": "1/5",
+   "reliability": [
+    {
+     "bin": "(0.0, 0.45]",
+     "n": 20,
+     "predicted": 0.442,
+     "actual": 0.5
+    },
+    {
+     "bin": "(0.45, 0.48]",
+     "n": 1090,
+     "predicted": 0.471,
+     "actual": 0.506
+    },
+    {
+     "bin": "(0.48, 0.5]",
+     "n": 2622,
+     "predicted": 0.489,
+     "actual": 0.493
+    },
+    {
+     "bin": "(0.5, 0.52]",
+     "n": 2080,
+     "predicted": 0.508,
+     "actual": 0.506
+    },
+    {
+     "bin": "(0.52, 0.55]",
+     "n": 688,
+     "predicted": 0.53,
+     "actual": 0.484
+    },
+    {
+     "bin": "(0.55, 1.0]",
+     "n": 300,
+     "predicted": 0.574,
+     "actual": 0.537
+    }
+   ],
+   "verdict": "no reliable skill"
+  }
+ },
+ "conclusion": "A model is only switched on when it beats a constant 50% forecast in at least 4 of 5 walk-forward folds with mean AUC above 0.525. Otherwise the desk abstains: forecasts stay near 50% and move only on verified evidence."
+}

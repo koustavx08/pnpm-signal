@@ -1,3 +1,4 @@
+import Scorecard from './Scorecard'
 import { useState } from 'react'
 import { WATCHLIST, pct, signed } from '../api'
 import { explainSimply, type Lang } from '../explain'
@@ -132,6 +133,8 @@ function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; c
           </ul>
         </section>
       )}
+
+      <Scorecard />
 
       <section className="simple">
         <div className="simple-head">

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 import json
 import os
 from contextlib import asynccontextmanager
@@ -101,6 +102,15 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
         }
 
     seen_news: set[str] = set()
+    report_path = Path(__file__).resolve().parents[1] / "forecast_report.json"
+    flog = Path(__file__).resolve().parents[1] / ".cache" / "forecast_log.jsonl"
+
+    @app.get("/api/forecast/scorecard")
+    def scorecard():
+        """Walk-forward backtest of the forecast models plus a count of live forecasts logged for later scoring."""
+        rep = json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
+        n = sum(1 for _ in flog.open(encoding="utf-8")) if flog.exists() else 0
+        return {"backtest": rep, "live_forecasts_logged": n}
 
     @app.post("/api/news/refresh")
     def news_refresh(max_items: int = 16, per_company: int = 3):
@@ -138,7 +148,16 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
             prices = {t: src.history(t) for t in chosen}
         except Exception as e:
             raise HTTPException(502, f"market data unavailable: {e}")
-        return desk.analyze(prices, index, src.name)
+        res = desk.analyze(prices, index, src.name)
+        try:  # append-only log so live forecasts can be scored against what actually happened
+            flog.parent.mkdir(exist_ok=True)
+            now = datetime.now(timezone.utc).isoformat()
+            with flog.open("a", encoding="utf-8") as fh:
+                for t, th in res.theses.items():
+                    fh.write(json.dumps({"at": now, "ticker": t, "p": th.probability, "price": float(prices[t].iloc[-1]), "index": float(index.iloc[-1])}) + chr(10))
+        except OSError:
+            pass
+        return res
 
     @app.get("/api/doc/{doc_id}")
     def doc(doc_id: str):
