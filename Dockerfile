@@ -18,6 +18,7 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend/ backend/
 COPY --from=web /web/dist frontend/dist
 COPY --from=core /core/target/release/libsignal_native.so rust/signal_native/target/release/libsignal_native.so
+COPY --from=core /core/target/release/signal_verify rust/signal_native/target/release/signal_verify
 ENV PORT=8000 PYTHONUNBUFFERED=1
 WORKDIR /app/backend
 EXPOSE 8000

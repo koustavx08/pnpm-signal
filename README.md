@@ -44,7 +44,7 @@ An AI that can't show its sources can't be trusted with money decisions, and one
 | Handbook requirement | How Signal does it |
 |---|---|
 | Researches | Live prices from yfinance; feed items (news, filings, messages) added through the UI or API are extracted into structured facts |
-| Debates (3+ agents + judge) | Bull, Bear, Risk agents and a Judge (`signal_core/agents.py`, `llm_agents.py`) |
+| Debates (3+ agents + judge) | Bull, Bear, Risk agents argue in two rounds (openings, then rebuttals and concessions), then a Judge weighs them. The Judge's plain-language reasoning is model-written but any number it cannot trace is discarded, and the probability itself is set by code (`signal_core/agents.py`, `llm_agents.py`) |
 | Commits to a forecast | "55% to beat the Nifty 50 over 4 weeks", with an uncertainty range |
 | Cites everything | Each claim carries `{doc_id, quote}`; the verifier checks the quote exists and every number in the claim appears in it. Click a citation to see the passage highlighted in the original document |
 | Rejects manipulation | Quarantine pipeline above. Held items and caught attacks are listed in the UI |
@@ -126,13 +126,19 @@ Without a `GROQ_API_KEY` the app still runs, using deterministic offline rules i
 
 ```powershell
 cd backend
-..\.venv\Scripts\python.exe -m pytest -q    # 67 tests with the Rust core, 59 without
+..\.venv\Scripts\python.exe -m pytest -q    # 113 tests with the Rust core built, 98 without (Rust-only parity and verifier tests skip)
 cd ..\rust\signal_native; cargo test         # 4 Rust unit tests
 ```
 
 The suite covers the ledger and Merkle proofs, the verifier, the scanner (including polite indirect injections), the three shock scenarios end to end, the risk limits, the LLM layer against mocked Groq responses (including a model that obeys an injection and invents a fact), and Rust-versus-Python parity on randomized inputs.
 
+## Deploy (single service)
+
+One Docker image serves the dashboard and API together. On Render: New > Blueprint > pick this repo (it reads `render.yaml`), then set `GROQ_API_KEY` as a secret in the dashboard. Locally: `docker build -t signal . && docker run -p 8000:8000 -e GROQ_API_KEY=... signal`. Free hosts sleep when idle, so open the URL once before a demo. Not verified here: we had no Docker on the build machine, only the same steps run natively.
+
 ## Extra features
+
+- **Independent ledger verifier (Rust):** `rust/signal_native/src/bin/signal_verify.rs` recomputes every hash and the Merkle root itself, with no Python and no trust in our server. `curl localhost:8000/api/ledger/export > ledger.json`, then `signal_verify chain ledger.json`. It catches edited text, deleted entries and forged proofs (tested).
 
 - **Evidence ledger with Merkle proofs:** every document is hash-chained; each has an inclusion proof against one root hash that can be published externally. This is tamper-evidence, not a public blockchain.
 - **Always-on price watch:** compares each stock's move with its own normal daily swing; on an unusual move it re-runs the research and writes an alert that cites verified evidence or says there is none. Streams over Server-Sent Events.

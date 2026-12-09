@@ -171,6 +171,11 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
         return [{"doc_id": d.doc_id, "source": d.source, "tier": int(d.tier), "title": d.title, "tainted": d.tainted,
                  "entry_hash": d.entry_hash, "preview": d.text[:160]} for d in desk.ledger.all()]
 
+    @app.get("/api/ledger/export")
+    def ledger_export():
+        """Full ledger plus its anchor, for independent verification: `signal_verify chain ledger.json`."""
+        return {"docs": [d.model_dump(mode="json") for d in desk.ledger.all()], "anchor": desk.ledger.anchor()}
+
     @app.get("/api/ledger/verify")
     def verify():
         ok, msg = desk.ledger.verify_chain()
