@@ -67,3 +67,9 @@ class Finding(BaseModel):
     kind: str  # e.g. prompt_injection, hidden_text, hype, bidi
     detail: str
     severity: float = Field(ge=0, le=1)
+
+
+class Metric(BaseModel):
+    name: str
+    value: float
+    source: str  # e.g. "yfinance"

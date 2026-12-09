@@ -20,7 +20,7 @@ from pydantic import BaseModel
 
 from .ledger import Ledger
 from .llm import NEGATIVE
-from .models import Claim, Fact, VerifiedClaim
+from .models import Claim, Fact, Metric, VerifiedClaim
 from .universe import SECTOR
 from .verifier import verify_claim
 
@@ -30,12 +30,6 @@ IMPACT = {"fraud": 1.0, "default": 1.0, "regulatory_action": 0.6, "rate_hike": 0
 RATE_SENSITIVE = {"Realty", "Auto", "Financials"}
 _POS = ("rose", "rise", "up ", "growth", "beat", "record", "jump", "surge", "gain", "higher", "profit of", "wins", "won")
 _NEG = ("fell", "fall", "decline", "drop", "miss", "loss", "slump", "lower", "weak", "down ", "cut guidance")
-
-
-class Metric(BaseModel):
-    name: str
-    value: float
-    source: str  # e.g. "yfinance"
 
 
 class Argument(BaseModel):

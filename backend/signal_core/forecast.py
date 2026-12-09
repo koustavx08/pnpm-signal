@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .agents import Metric
+from .models import Metric
 
 LOOKBACK = 63  # ~3 months of trading days
 HORIZON = 20  # ~4 weeks
