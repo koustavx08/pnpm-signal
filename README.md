@@ -126,7 +126,7 @@ Without a `GROQ_API_KEY` the app still runs, using deterministic offline rules i
 
 ```powershell
 cd backend
-..\.venv\Scripts\python.exe -m pytest -q    # 113 tests with the Rust core built, 98 without (Rust-only parity and verifier tests skip)
+..\.venv\Scripts\python.exe -m pytest -q    # 113 tests with the Rust core built; 105 pass and 8 parity tests skip without it
 cd ..\rust\signal_native; cargo test         # 4 Rust unit tests
 ```
 
