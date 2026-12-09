@@ -48,6 +48,7 @@ class Desk:
     extractor: Extractor | None = None
     limits: Limits = field(default_factory=Limits)
     model: MLBaseline | None = None
+    agents: list | None = None  # debate agents; None = deterministic offline agents
 
     def __post_init__(self):
         self.quarantine = Quarantine(self.ledger, self.extractor)
@@ -100,7 +101,7 @@ class Desk:
             ml = self.model.predict(s, i)
             if ml is not None:
                 prior = ml
-        th = Judge(self.ledger).decide(ticker, prior, run_debate(ticker, self.facts_for(ticker), ms))
+        th = Judge(self.ledger).decide(ticker, prior, run_debate(ticker, self.facts_for(ticker), ms, self.agents))
         vol = next((m.value for m in ms if m.name == "annual_vol"), 0.3)
         return th, vol
 

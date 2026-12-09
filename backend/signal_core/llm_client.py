@@ -1,0 +1,100 @@
+"""Minimal OpenAI-compatible chat client (Groq by default; also works with Gemini's
+OpenAI endpoint, OpenRouter or Ollama by changing LLM_BASE_URL).
+
+Configuration comes from environment variables or a local .env file, never from code:
+  GROQ_API_KEY (or LLM_API_KEY), LLM_MODEL, LLM_BASE_URL
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from pathlib import Path
+
+import httpx
+
+DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
+DEFAULT_MODEL = "llama-3.3-70b-versatile"  # verify with scripts/check_llm.py: provider model names change
+
+
+class LLMError(RuntimeError):
+    pass
+
+
+def load_dotenv(*paths: str) -> None:
+    """Tiny .env loader (no dependency). Existing environment variables win."""
+    for p in paths:
+        f = Path(p)
+        if not f.is_file():
+            continue
+        for line in f.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+class ChatClient:
+    def __init__(self, api_key: str, model: str = DEFAULT_MODEL, base_url: str = DEFAULT_BASE_URL, *,
+                 timeout: float = 30.0, max_retries: int = 3, backoff: float = 1.5, transport: httpx.BaseTransport | None = None):
+        self.model, self.base_url = model, base_url.rstrip("/")
+        self.max_retries, self.backoff = max_retries, backoff
+        self._http = httpx.Client(timeout=timeout, transport=transport, headers={"Authorization": f"Bearer {api_key}"})
+        self.usage = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "errors": 0}
+
+    @classmethod
+    def from_env(cls) -> "ChatClient | None":
+        key = os.getenv("GROQ_API_KEY") or os.getenv("LLM_API_KEY")
+        if not key:
+            return None
+        return cls(key, os.getenv("LLM_MODEL", DEFAULT_MODEL), os.getenv("LLM_BASE_URL", DEFAULT_BASE_URL))
+
+    def list_models(self) -> list[str]:
+        r = self._http.get(f"{self.base_url}/models")
+        if r.status_code != 200:
+            raise LLMError(f"models request failed: {r.status_code}")
+        return sorted(m["id"] for m in r.json().get("data", []))
+
+    def chat_json(self, system: str, user: str, max_tokens: int = 900) -> dict:
+        body = {
+            "model": self.model, "temperature": 0, "max_tokens": max_tokens,
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        }
+        last = ""
+        for attempt in range(self.max_retries + 1):
+            try:
+                r = self._http.post(f"{self.base_url}/chat/completions", json=body)
+            except httpx.HTTPError as e:
+                last = f"network error: {type(e).__name__}"
+            else:
+                if r.status_code == 200:
+                    data = r.json()
+                    u = data.get("usage") or {}
+                    self.usage["calls"] += 1
+                    self.usage["prompt_tokens"] += int(u.get("prompt_tokens", 0))
+                    self.usage["completion_tokens"] += int(u.get("completion_tokens", 0))
+                    try:
+                        return _parse_json(data["choices"][0]["message"]["content"])
+                    except (KeyError, IndexError, ValueError) as e:
+                        last = f"unparseable response: {e}"
+                elif r.status_code in (429, 500, 502, 503, 504):
+                    last = f"http {r.status_code}"
+                else:
+                    self.usage["errors"] += 1
+                    raise LLMError(f"http {r.status_code}: {r.text[:200]}")
+            if attempt < self.max_retries:
+                time.sleep(self.backoff * (2**attempt))
+        self.usage["errors"] += 1
+        raise LLMError(last or "failed")
+
+
+def _parse_json(text: str) -> dict:
+    t = text.strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t)
+    obj = json.loads(t)
+    if not isinstance(obj, dict):
+        raise ValueError("expected a JSON object")
+    return obj

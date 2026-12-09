@@ -5,6 +5,7 @@ import asyncio
 import json
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +13,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from .desk import Desk
+from .llm_agents import LLMExtractor, llm_agents
+from .llm_client import ChatClient, load_dotenv
 from .market import INDEX_TICKER, PriceSource, SyntheticSource, YFinanceSource
 from .models import Tier
 from .universe import UNIVERSE
@@ -50,9 +53,13 @@ def _tier(v: str | int) -> Tier:
 
 
 def create_app(source: PriceSource | None = None, desk: Desk | None = None, watch: bool = False,
-               watch_interval: float = 60.0) -> FastAPI:
+               watch_interval: float = 60.0, llm: ChatClient | None = None) -> FastAPI:
     src = source or (SyntheticSource() if os.getenv("SIGNAL_SOURCE") == "synthetic" else YFinanceSource())
-    desk = desk or Desk()
+    if desk is None:
+        if llm is not None:
+            desk = Desk(extractor=LLMExtractor(llm), agents=llm_agents(llm))
+        else:
+            desk = Desk()
     tickers = list(UNIVERSE.values())
     watcher = PriceWatcher(src, desk, tickers, interval_s=watch_interval)
 
@@ -69,7 +76,10 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "data_source": src.name, "watching": watcher.running, "docs": len(desk.ledger.all())}
+        return {"ok": True, "data_source": src.name, "watching": watcher.running, "docs": len(desk.ledger.all()),
+                "llm": f"{llm.model} via {llm.base_url}" if llm else "offline rules (no API key set)",
+                "llm_usage": llm.usage if llm else None,
+                "llm_fallbacks": getattr(desk.extractor, "fallbacks", 0)}
 
     @app.get("/api/universe")
     def universe():
@@ -155,4 +165,10 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
     return app
 
 
-app = create_app(watch=os.getenv("SIGNAL_WATCH", "0") == "1")
+def _default_app() -> FastAPI:
+    here = Path(__file__).resolve().parents[1]
+    load_dotenv(here / ".env", here.parent / ".env")
+    return create_app(watch=os.getenv("SIGNAL_WATCH", "0") == "1", llm=ChatClient.from_env())
+
+
+app = _default_app()
