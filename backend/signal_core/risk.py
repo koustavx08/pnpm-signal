@@ -18,7 +18,7 @@ class Limits:
     max_sector: float = 0.25
     min_cash: float = 0.10
     max_stress_loss: float = 0.12  # worst scenario loss tolerated (drawdown limit)
-    min_edge: float = 0.03  # only hold names with probability >= 0.5 + min_edge
+    min_edge: float = 0.01  # only hold names with probability >= 0.5 + min_edge (forecasts are honest, so edges are small)
 
 
 @dataclass

@@ -10,3 +10,5 @@ graphify-out/
 target/
 *.joblib
 .cache/
+.api.log
+.vite.log
