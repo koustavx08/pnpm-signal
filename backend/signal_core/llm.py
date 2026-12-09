@@ -11,7 +11,7 @@ import re
 from typing import Protocol
 
 from .models import Fact
-from .universe import UNIVERSE
+from .universe import find_entities
 
 EVENT_KEYWORDS: list[tuple[str, list[str]]] = [
     ("fraud", ["fraud", "scam", "embezzl", "money laundering", "siphon", "forged"]),
@@ -34,6 +34,7 @@ class MockExtractor:
 
     def extract(self, text: str) -> list[Fact]:
         facts: list[Fact] = []
+        doc_ents = find_entities(text)
         for sent in _SENT.split(text):
             s = sent.strip()
             if len(s) < 15:
@@ -42,9 +43,11 @@ class MockExtractor:
             etype = next((e for e, kws in EVENT_KEYWORDS if any(k in low for k in kws)), None)
             if etype is None:
                 continue
-            ents = [(n, t) for n, t in UNIVERSE.items() if n.lower() in low]
+            ents = find_entities(s)
             if not ents and etype in {"rate_hike", "rate_cut"}:
                 ents = [("Macro", "MACRO")]
+            if not ents and len(doc_ents) == 1:
+                ents = doc_ents  # sentence without a name ("The company said...") in a single-company document
             for name, ticker in ents:
                 facts.append(Fact(entity=name, ticker=ticker, event_type=etype, summary=s[:200], quote=s))
         return facts

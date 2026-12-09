@@ -61,7 +61,7 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
             desk = Desk(extractor=LLMExtractor(llm), agents=llm_agents(llm), guard=PromptGuard(llm))
         else:
             desk = Desk()
-    tickers = list(UNIVERSE.values())
+    tickers = list(UNIVERSE.values())[:15]  # background watch list; any ticker can be analysed on demand
     watcher = PriceWatcher(src, desk, tickers, interval_s=watch_interval)
 
     @asynccontextmanager
@@ -92,6 +92,7 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
         res = desk.ingest(source=body.source, tier=_tier(body.tier), text=body.text, title=body.title, url=body.url)
         return {
             "doc_id": res.doc.doc_id, "tainted": res.doc.tainted, "effective_tier": int(res.doc.tier),
+            "outside_watchlist": sorted({f.entity for f in [*res.accepted, *[h.fact for h in res.held]] if f.ticker.startswith("OTHER:")}),
             "findings": [f.model_dump() for f in res.findings],
             "accepted": [f.model_dump() for f in res.accepted],
             "held": [{"fact": h.fact.model_dump(), "reason": h.reason} for h in res.held],

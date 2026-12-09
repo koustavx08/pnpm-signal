@@ -79,7 +79,7 @@ def test_extractor_keeps_valid_and_drops_malformed_facts():
         "garbage",
     ]}))
     out = LLMExtractor(c).extract("Infosys reported net profit up 9% this quarter.")
-    assert len(out) == 1 and out[0].ticker == "INFY.NS"
+    assert {f.ticker for f in out} == {"INFY.NS", "OTHER:Not A Company"}  # unknown firms are kept, never silently dropped
 
 
 def test_untrusted_text_is_fenced_with_random_nonce_and_instructions_say_ignore_it():
