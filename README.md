@@ -18,6 +18,7 @@ Built for the PromptWaves hackathon (9–10 December 2026), problem statement *"
 - [Configuration](#configuration)
 - [API reference](#api-reference)
 - [Testing](#testing)
+- [Code quality and security](#code-quality-and-security)
 - [Deployment](#deployment)
 - [Additional features](#additional-features)
 - [Results and limitations](#results-and-limitations)
@@ -118,7 +119,7 @@ Orange nodes run in the Rust core (each has a pure-Python fallback). Blue nodes 
 |---|---|
 | Backend | Python 3.11+, FastAPI, Pydantic, SQLite |
 | Native core | Rust (`rust/signal_native`, C ABI loaded via `ctypes`): quote verification, injection scanning, Monte Carlo. Every function has a tested pure-Python fallback |
-| LLMs | Groq-hosted `openai/gpt-oss-120b` for extraction and debate; `meta-llama/llama-prompt-guard-2-86m` as an additional injection classifier |
+| LLMs | NVIDIA NIM: `minimaxai/minimax-m3.1-flash` for extraction and debate, with `nvidia/nemotron-3-ultra-550b-a55b` and `moonshotai/kimi-k3.1-pro` as fallbacks; an optional injection classifier via `LLM_GUARD_MODEL` |
 | ML | scikit-learn regularised logistic regression (see [Results and limitations](#results-and-limitations)) |
 | Frontend | React 18, Vite, TypeScript, plain CSS |
 | Market data | yfinance |
@@ -154,7 +155,7 @@ The Shock Lab buttons use bundled fixtures. Externally supplied items follow the
 - Python 3.11+
 - Node.js 20+
 - Rust (optional, for the native core)
-- A [Groq](https://console.groq.com) API key (optional; without one the app falls back to deterministic offline rules)
+- An [NVIDIA NIM](https://build.nvidia.com) API key (optional; without one the app falls back to deterministic offline rules)
 
 ### Backend
 
@@ -163,7 +164,7 @@ Windows (PowerShell):
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-copy backend\.env.example backend\.env        # then set GROQ_API_KEY in backend\.env
+copy backend\.env.example backend\.env        # then set NVIDIA_API_KEY in backend\.env
 cd backend
 ..\.venv\Scripts\python.exe -m uvicorn signal_core.api:app --port 8000
 ```
@@ -173,7 +174,7 @@ macOS / Linux:
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt
-cp backend/.env.example backend/.env          # then set GROQ_API_KEY in backend/.env
+cp backend/.env.example backend/.env          # then set NVIDIA_API_KEY in backend/.env
 cd backend
 ../.venv/bin/uvicorn signal_core.api:app --port 8000
 ```
@@ -209,14 +210,18 @@ Variables are read from the environment or from `backend/.env` (gitignored; see 
 
 | Variable | Purpose |
 |---|---|
-| `GROQ_API_KEY` | Groq API key. `LLM_API_KEY` is accepted as an alternative |
-| `LLM_MODEL` | Override the extraction and debate model (default `openai/gpt-oss-120b`) |
-| `LLM_BASE_URL` | Point at any OpenAI-compatible provider (default Groq) |
+| `NVIDIA_API_KEY` | NVIDIA NIM API key. `LLM_API_KEY` is accepted as an alternative |
+| `LLM_MODEL` | Extraction and debate model (default `minimaxai/minimax-m3.1-flash`) |
+| `LLM_FALLBACK_MODELS` | Comma-separated models tried in order if the main one fails |
+| `LLM_BASE_URL` | Any OpenAI-compatible provider (default `https://integrate.api.nvidia.com/v1`) |
+| `LLM_RPM` | Requests per minute the client allows itself (default 12; the free NVIDIA tier allows about 14) |
 | `LLM_GUARD_MODEL` | Override the injection classifier model |
 | `SIGNAL_SOURCE=synthetic` | Use synthetic prices for fully offline runs |
 | `SIGNAL_WATCH=1` | Start the background price-watch agent |
 | `SIGNAL_NATIVE=0` | Disable the Rust core |
 | `SIGNAL_NATIVE_LIB` | Explicit path to the compiled native library |
+| `SIGNAL_RATE_LIMIT` | Max POST requests per minute per client on the costly endpoints (ingest, analyze, news, shock, watch). Default 60, 0 = off |
+| `SIGNAL_CORS_ORIGINS` | Comma-separated origins allowed to call the API from a browser. Default none (same-origin only) |
 | `SIGNAL_STATIC` | Directory of the built frontend to serve (default `frontend/dist`) |
 
 ## API reference
@@ -245,26 +250,34 @@ Interactive OpenAPI docs are served at `/docs` while the backend is running.
 
 ```bash
 cd backend
-python -m pytest -q          # 114 tests with the Rust core and verifier built
+python -m pytest -q          # 144 tests with the Rust core and verifier built
 cd ../rust/signal_native
 cargo test                   # 4 Rust unit tests
 ```
 
-Without the Rust build, 102 tests pass and 12 are skipped (8 Rust/Python parity tests and 4 verifier CLI tests).
+Without the Rust build, 132 tests pass and 12 are skipped (8 Rust/Python parity tests and 4 verifier CLI tests).
 
-The suite covers the ledger and Merkle proofs, the citation verifier, the scanner (including polite indirect injections), all three shock scenarios end to end, the risk limits, the LLM layer against mocked Groq responses (including a model that obeys an injection and invents a fact), Rust/Python parity on randomized inputs, and tamper detection by the standalone verifier.
+The suite covers the ledger and Merkle proofs, the citation verifier, the scanner (including polite indirect injections), all three shock scenarios end to end, the risk limits, the LLM layer against mocked LLM responses (including a model that obeys an injection and invents a fact), Rust/Python parity on randomized inputs, and tamper detection by the standalone verifier.
+
+## Code quality and security
+
+- **Frontend:** `cd frontend && npm run check` runs Prettier, ESLint (React hooks and jsx-a11y rules), the type-check and the build. `npm run format` and `npm run lint:fix` apply fixes.
+- **Backend:** `cd backend && pip install -r requirements-dev.txt && ruff check . && pytest -q`.
+- **CI:** `.github/workflows/ci.yml` runs all of the above plus `npm audit`.
+- **HTTP hardening:** same-origin CORS by default, size caps on ingest and ticker lists, a per-client rate limit on endpoints that cost LLM calls, a strict Content-Security-Policy and other security headers, and a non-root container.
+- **Not covered:** there is no authentication. Anyone who can reach a public deployment can use the API (within the rate limit), so keep the NVIDIA key quota in mind.
 
 ## Deployment
 
 A single Docker image serves both the dashboard and the API.
 
-**Render:** New → Blueprint → select this repository (it reads `render.yaml`), then set `GROQ_API_KEY` as a secret in the dashboard.
+**Render:** New → Blueprint → select this repository (it reads `render.yaml`), then set `NVIDIA_API_KEY` as a secret in the dashboard.
 
 **Docker:**
 
 ```bash
 docker build -t signal .
-docker run -p 8000:8000 -e GROQ_API_KEY=... signal
+docker run -p 8000:8000 -e NVIDIA_API_KEY=... signal
 ```
 
 Free hosting tiers sleep when idle, so open the URL once before a demo. The Docker build was not run on the development machine; the same steps were verified natively.
@@ -301,7 +314,7 @@ Free hosting tiers sleep when idle, so open the URL once before a demo. The Dock
 
 ## Models and AI disclosure
 
-- **Runtime models:** `openai/gpt-oss-120b` and `meta-llama/llama-prompt-guard-2-86m`, both via the Groq API, plus a custom scikit-learn model trained on yfinance history (`backend/scripts/train_model.py`).
+- **Runtime models:** `minimaxai/minimax-m3.1-flash` (with Nemotron and Kimi fallbacks) via the NVIDIA NIM API, plus a custom scikit-learn model trained on yfinance history (`backend/scripts/train_model.py`).
 - **AI coding assistant:** this project was built with Claude Code (Anthropic), including most of the code, tests and documentation, directed and reviewed by the team. All code was written during the hackathon.
 
 ## Repository layout
