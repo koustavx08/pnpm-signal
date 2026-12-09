@@ -50,5 +50,8 @@ export const WATCHLIST: Record<string, string> = {
   'ADANIENT.NS': 'Adani Enterprises',
 }
 
+export const companyName = (ticker: string) => WATCHLIST[ticker] ?? ticker
+export const rupees = (v: number) => `₹${v.toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`
+
 export const pct = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`
 export const signed = (x: number, d = 1) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(d)}%`

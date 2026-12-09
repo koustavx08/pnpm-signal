@@ -1,3 +1,4 @@
+import { rupees, signed } from './api'
 import type { PriceSeries } from './types'
 
 export const RANGES = { '1M': 21, '6M': 126, '1Y': 252, '2Y': 500 } as const
@@ -23,4 +24,19 @@ export function points(values: number[], min: number, max: number, w: number, h:
   const span = max - min || 1
   const step = values.length > 1 ? w / (values.length - 1) : 0
   return values.map((v, i) => `${(i * step).toFixed(1)},${(h - ((v - min) / span) * h).toFixed(1)}`).join(' ')
+}
+
+const signedOrNa = (x: number | null) => (x === null ? 'n/a' : signed(x))
+
+/** The figures under the price chart, as label and text. */
+export function keyStats(close: number[], range: RangeKey, versusIndex: number): [string, string][] {
+  const year = close.slice(-RANGES['1Y'])
+  return [
+    ['1 month', signedOrNa(change(close, RANGES['1M']))],
+    ['6 months', signedOrNa(change(close, RANGES['6M']))],
+    ['1 year', signedOrNa(change(close, RANGES['1Y']))],
+    ['52-week high', rupees(Math.max(...year))],
+    ['52-week low', rupees(Math.min(...year))],
+    [`Vs Nifty, ${range}`, signed(versusIndex)],
+  ]
 }

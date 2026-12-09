@@ -2,6 +2,7 @@
 
 :root {
   --ground: #000;
+  --brand-fill: #ff2f00; /* the footer block, which redefines --brand to black */
   --panel: #0a0a0b;
   --panel-2: #121214;
   --rule: #2a2a2d;

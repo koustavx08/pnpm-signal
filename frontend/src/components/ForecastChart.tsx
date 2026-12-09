@@ -1,4 +1,4 @@
-import { WATCHLIST, pct } from '../api'
+import { companyName, pct } from '../api'
 import type { Thesis } from '../types'
 
 const HEADLINE: Record<string, string> = {
@@ -7,22 +7,22 @@ const HEADLINE: Record<string, string> = {
   neutral: 'Too close to call',
 }
 
-const points = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x * 100).toFixed(1)} points`
+const signedPoints = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x * 100).toFixed(1)} points`
 
 /** The forecast in one sentence, then how it was built, on a 30 to 70 percent scale. */
 export default function ForecastChart({ th }: { th: Thesis }) {
-  const name = WATCHLIST[th.ticker] ?? th.ticker
+  const name = companyName(th.ticker)
   const at = (x: number) => Math.max(0, Math.min(100, ((x - 0.3) / 0.4) * 100))
   const bar = (a: number, b: number) => ({ left: `${at(Math.min(a, b))}%`, width: `${Math.max(0.6, Math.abs(at(b) - at(a)))}%` })
   const momentum = th.prior - 0.5
   const steps = [
     { name: 'Start: a coin flip', style: bar(0.3, 0.5), tone: 'base', value: '50%' },
-    { name: 'Recent price trend', style: bar(0.5, th.prior), tone: momentum < 0 ? 'neg' : 'pos', value: points(momentum) },
+    { name: 'Recent price trend', style: bar(0.5, th.prior), tone: momentum < 0 ? 'neg' : 'pos', value: signedPoints(momentum) },
     {
       name: 'Checked news',
       style: bar(th.prior, th.probability),
       tone: th.adjustment < 0 ? 'neg' : 'pos',
-      value: points(th.adjustment),
+      value: signedPoints(th.adjustment),
     },
     { name: 'Our forecast', style: bar(0.3, th.probability), tone: 'final', value: pct(th.probability) },
     {

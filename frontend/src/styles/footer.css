@@ -1,0 +1,126 @@
+/* Footer: the one full block of brand orange. Text on orange is always black. */
+
+.bigfoot {
+  --brand: #000;
+  --focus: #000;
+  background: var(--brand-fill);
+  color: #000;
+  padding: 0 clamp(0.75rem, 3vw, 3rem) 1.5rem;
+  overflow: hidden;
+}
+.bigfoot-edge {
+  display: block;
+  width: calc(100% + 2 * clamp(0.75rem, 3vw, 3rem));
+  height: clamp(4.5rem, 11vw, 9rem);
+  margin: 0 calc(-1 * clamp(0.75rem, 3vw, 3rem)) clamp(1rem, 3vw, 2.5rem);
+  background: linear-gradient(var(--ground) 95%, var(--brand-fill) 95%);
+}
+.bigfoot-edge .fill {
+  fill: var(--brand-fill);
+}
+.bigfoot-edge .trace {
+  fill: none;
+  stroke: #f5f5f7;
+  stroke-width: 3;
+}
+.bigfoot-top {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+}
+.bigfoot-line {
+  margin: 0;
+  max-width: 20ch;
+  font: 700 clamp(1.5rem, 3.4vw, 3rem) / 1.1 var(--display);
+  letter-spacing: -0.04em;
+}
+.bigfoot nav {
+  display: grid;
+  align-content: start;
+  border-top: 3px solid #000;
+}
+.bigfoot nav p {
+  margin: 0.6rem 0;
+  font-weight: 700;
+}
+.bigfoot nav a {
+  color: #000;
+  padding: 0.35rem 0;
+  text-decoration: none;
+  font-weight: 500;
+}
+.bigfoot nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.bigfoot-mark {
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+  margin: clamp(2rem, 5vw, 4rem) 0 1rem;
+}
+.bigfoot-mark > svg:first-child {
+  flex: none;
+  width: 18vw;
+  height: 18vw;
+}
+.bigfoot-mark > svg:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.bigfoot-mark text {
+  fill: #000;
+  font: 800 112px var(--display);
+  stroke: #000;
+  stroke-width: 1.2;
+}
+
+/* Motion: the trace sweeps across the edge, then SIGNAL is outlined and filled. */
+@media (prefers-reduced-motion: no-preference) {
+  .bigfoot-edge .trace {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .bigfoot-mark text {
+    fill-opacity: 0;
+    stroke-dasharray: 420;
+    stroke-dashoffset: 420;
+  }
+  .seen .bigfoot-edge .trace {
+    animation: trace-draw 1.6s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
+  }
+  .seen .bigfoot-mark text {
+    animation:
+      trace-draw 2s ease-in-out 0.5s forwards,
+      mark-fill 0.7s ease 2s forwards;
+  }
+}
+@keyframes trace-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes mark-fill {
+  to {
+    fill-opacity: 1;
+  }
+}
+.bigfoot-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 3px solid #000;
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .bigfoot-top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bigfoot-line {
+    grid-column: 1 / -1;
+  }
+}

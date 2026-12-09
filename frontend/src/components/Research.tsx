@@ -38,9 +38,8 @@ export default function Research({ analysis, selected, cited, onCite }: Props) {
 
 function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; cited: Claim | null; onCite: (c: Claim) => void }) {
   const [lang, setLang] = useState<Lang>('en')
-  const bull = th.accepted_arguments.filter((a) => a.stance === 'bull')
-  const bear = th.accepted_arguments.filter((a) => a.stance === 'bear')
-  const risk = th.accepted_arguments.filter((a) => a.stance === 'risk')
+  const opening = th.accepted_arguments.filter((x) => (x.round ?? 1) === 1)
+  const replies = th.accepted_arguments.filter((x) => x.round === 2)
   const explain = explainSimply(th, lang)
 
   function listen() {
@@ -75,18 +74,8 @@ function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; c
       )}
 
       <section>
-        <h4 className="round">Opening arguments</h4>
-        <Side title="For" args={bull.filter((a) => (a.round ?? 1) === 1)} cited={cited} onCite={onCite} />
-        <Side title="Against" args={bear.filter((a) => (a.round ?? 1) === 1)} cited={cited} onCite={onCite} />
-        <Side title="Risks" args={risk.filter((a) => (a.round ?? 1) === 1)} cited={cited} onCite={onCite} />
-        {th.accepted_arguments.some((a) => a.round === 2) && (
-          <>
-            <h4 className="round">Replies</h4>
-            <Side title="For" args={bull.filter((a) => a.round === 2)} cited={cited} onCite={onCite} />
-            <Side title="Against" args={bear.filter((a) => a.round === 2)} cited={cited} onCite={onCite} />
-            <Side title="Risks" args={risk.filter((a) => a.round === 2)} cited={cited} onCite={onCite} />
-          </>
-        )}
+        <Round title="Opening arguments" args={opening} cited={cited} onCite={onCite} />
+        {replies.length > 0 && <Round title="Replies" args={replies} cited={cited} onCite={onCite} />}
         {th.reasoning && (
           <p className="verdict-note">
             <strong>The judge:</strong> {th.reasoning}
@@ -134,6 +123,23 @@ function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; c
         ))}
       </section>
     </article>
+  )
+}
+
+const SIDES = [
+  ['bull', 'For'],
+  ['bear', 'Against'],
+  ['risk', 'Risks'],
+] as const
+
+function Round({ title, args, cited, onCite }: { title: string; args: Argument[]; cited: Claim | null; onCite: (c: Claim) => void }) {
+  return (
+    <>
+      <h4 className="round">{title}</h4>
+      {SIDES.map(([stance, label]) => (
+        <Side key={stance} title={label} args={args.filter((a) => a.stance === stance)} cited={cited} onCite={onCite} />
+      ))}
+    </>
   )
 }
 

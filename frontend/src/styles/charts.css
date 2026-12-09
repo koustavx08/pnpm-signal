@@ -1,71 +1,5 @@
-/* Chart-led desk: watchlist column, price chart, forecast waterfall. Loaded after desk.css. */
+/* Watchlist, price chart and forecast. */
 
-.layout {
-  --left: 18rem;
-  --right: 20rem;
-  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
-}
-.layout:has(> .leftcol.closed) {
-  --left: 3rem;
-}
-.layout:has(> .rightcol.closed) {
-  --right: 3rem;
-}
-.leftcol,
-.rightcol {
-  background: var(--panel);
-  min-width: 0;
-  align-self: stretch;
-}
-.leftcol {
-  border-right: 1px solid var(--rule);
-}
-.rightcol {
-  border-left: 1px solid var(--rule);
-}
-.leftcol .feed {
-  border-right: 0;
-  border-top: 1px solid var(--rule);
-  min-height: 0;
-}
-.rightcol .evidence {
-  border-left: 0;
-  min-height: 0;
-}
-.coltoggle {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.7rem 0.8rem;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--rule);
-  color: var(--muted);
-  font-size: var(--step--1);
-  cursor: pointer;
-}
-.coltoggle:hover {
-  color: var(--ink);
-}
-.closed .coltoggle {
-  writing-mode: vertical-rl;
-  justify-content: flex-start;
-  height: 100%;
-  border-bottom: 0;
-}
-
-.fold {
-  border-bottom: 1px solid var(--rule);
-  padding-bottom: 0.5rem;
-  margin-bottom: 0.5rem;
-}
-.fold > summary {
-  cursor: pointer;
-  padding: 0.6rem 0;
-  color: var(--muted);
-  font-weight: 700;
-}
 .call {
   display: flex;
   flex-wrap: wrap;
@@ -247,41 +181,22 @@
   background: var(--ink);
 }
 
-@media (max-width: 1180px) {
-  .layout,
-  .layout:has(> .rightcol.closed) {
-    --left: 16rem;
-    grid-template-columns: var(--left) minmax(0, 1fr);
-  }
-  .layout:has(> .leftcol.closed) {
-    --left: 3rem;
-  }
-  .rightcol {
-    grid-column: 1 / -1;
-    border-left: 0;
-    border-top: 1px solid var(--rule);
-  }
-  .rightcol .evidence {
-    position: static;
-    max-height: none;
-  }
-  .rightcol.closed .coltoggle {
-    writing-mode: horizontal-tb;
+/* The price lines draw themselves from left to right. */
+@media (prefers-reduced-motion: no-preference) {
+  .pricechart .draw {
+    animation: draw-in 1.4s cubic-bezier(0.45, 0.05, 0.25, 1) both;
   }
 }
+@keyframes draw-in {
+  from {
+    clip-path: inset(-5% 100% -5% -1%);
+  }
+  to {
+    clip-path: inset(-5% -1% -5% -1%);
+  }
+}
+
 @media (max-width: 760px) {
-  .layout,
-  .layout:has(> .leftcol.closed),
-  .layout:has(> .rightcol.closed) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .leftcol {
-    border-right: 0;
-    border-bottom: 1px solid var(--rule);
-  }
-  .leftcol.closed .coltoggle {
-    writing-mode: horizontal-tb;
-  }
   .pricechart {
     height: 16rem;
   }

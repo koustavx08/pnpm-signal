@@ -41,25 +41,14 @@
   border-block: 1px solid var(--rule);
 }
 
-.layout {
-  max-width: 120rem;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: 19rem minmax(0, 1fr) 24rem;
-  align-items: start;
-  border-inline: 1px solid var(--rule);
-}
 .feed,
 .evidence {
   padding: 1.25rem 1.25rem;
-  background: var(--panel);
-  min-height: 40rem;
 }
 .feed {
-  border-right: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
 }
 .evidence {
-  border-left: 1px solid var(--rule);
   position: sticky;
   top: 0;
   max-height: 100vh;
@@ -152,12 +141,6 @@ ul.plain {
   border-bottom-color: var(--brand);
 }
 
-.rows {
-  list-style: none;
-  margin: 0 0 1.5rem;
-  padding: 0;
-  border-top: 1px solid var(--rule);
-}
 .row {
   width: 100%;
   display: grid;
@@ -420,52 +403,11 @@ ul.plain {
 .appbar a:hover {
   color: var(--brand);
 }
-.foot {
-  max-width: 90rem;
-  margin: 0 auto;
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  padding: 1.5rem clamp(0.75rem, 3vw, 3rem) 2.5rem;
-  font-size: var(--step--1);
-  letter-spacing: 0.05em;
-  color: var(--dim);
-  border-top: 1px solid var(--rule);
-}
 
-@media (max-width: 1180px) {
-  .layout {
-    grid-template-columns: 17rem minmax(0, 1fr);
-  }
-  .evidence {
-    grid-column: 1 / -1;
-    position: static;
-    max-height: none;
-    min-height: 0;
-    border-left: 0;
-    border-top: 1px solid var(--rule);
-  }
-}
 @media (max-width: 760px) {
   .grid {
     display: block;
     overflow-x: auto;
-  }
-  .layout {
-    grid-template-columns: 1fr;
-    border-inline: 0;
-  }
-  .feed {
-    border-right: 0;
-    border-bottom: 1px solid var(--rule);
-    min-height: 0;
-  }
-  .row {
-    grid-template-columns: 1fr 4rem;
-  }
-  .row .range {
-    display: none;
   }
   .delta {
     display: none;

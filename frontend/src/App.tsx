@@ -15,6 +15,7 @@ import Research from './components/Research'
 import Trust from './components/Trust'
 import Watchlist from './components/Watchlist'
 import Sidebar from './components/Sidebar'
+import Footer from './components/Footer'
 import type { Analysis, Claim, Health, IngestResult } from './types'
 
 type Tab = 'research' | 'portfolio' | 'kept' | 'ledger' | 'watch'
@@ -216,10 +217,7 @@ export default function App() {
           </main>
         </div>
       )}
-      <footer className="foot">
-        <span>SIGNAL · PAPER TRADING ONLY · EDUCATION, NOT INVESTMENT ADVICE</span>
-        <span>FORECASTS ARE PROBABILITIES, NEVER PROMISES</span>
-      </footer>
+      <Footer go={go} />
     </div>
   )
 }

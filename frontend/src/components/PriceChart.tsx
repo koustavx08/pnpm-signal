@@ -1,27 +1,17 @@
-import { useEffect, useState } from 'react'
-import { WATCHLIST, api, signed } from '../api'
-import { RANGES, change, points, windowed, type RangeKey } from '../chart'
-import type { PriceSeries } from '../types'
+import { useState } from 'react'
+import { companyName, rupees, signed } from '../api'
+import { RANGES, change, keyStats, points, windowed, type RangeKey } from '../chart'
+import { usePrices } from '../usePrices'
 
 const W = 800
 const H = 260
-const rupees = (v: number) => `₹${v.toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`
 
 export default function PriceChart({ ticker }: { ticker: string }) {
-  const [loaded, setLoaded] = useState<{ id: string; data?: PriceSeries; err?: string } | null>(null)
+  const { data, error } = usePrices(ticker)
   const [range, setRange] = useState<RangeKey>('6M')
   const [hover, setHover] = useState<number | null>(null)
 
-  useEffect(() => {
-    api
-      .prices(ticker)
-      .then((data) => setLoaded({ id: ticker, data }))
-      .catch((e: Error) => setLoaded({ id: ticker, err: e.message }))
-  }, [ticker])
-
-  const current = loaded?.id === ticker ? loaded : null
-  const data = current?.data
-  if (current?.err) return <p className="error">Price history is unavailable: {current.err}</p>
+  if (error) return <p className="error">Price history is unavailable: {error}</p>
   if (!data?.close?.length) return <p className="muted chartbox">Loading price history…</p>
 
   const view = windowed(data, range)
@@ -33,20 +23,12 @@ export default function PriceChart({ ticker }: { ticker: string }) {
   const own = view.close[n - 1] / view.close[0] - 1
   const bench = view.index[n - 1] / view.index[0] - 1
   const day = change(data.close, 1)
-  const year = data.close.slice(-252)
-  const stats: [string, string][] = [
-    ['1 month', fmt(change(data.close, 21))],
-    ['6 months', fmt(change(data.close, 126))],
-    ['1 year', fmt(change(data.close, 252))],
-    ['52-week high', rupees(Math.max(...year))],
-    ['52-week low', rupees(Math.min(...year))],
-    [`Vs Nifty, ${range}`, signed(own - bench)],
-  ]
+  const stats = keyStats(data.close, range, own - bench)
 
   return (
-    <section className="chartbox" aria-label={`${WATCHLIST[ticker] ?? ticker} price`}>
+    <section className="chartbox" aria-label={`${companyName(ticker)} price`}>
       <div className="quote">
-        <h2>{WATCHLIST[ticker] ?? ticker}</h2>
+        <h2>{companyName(ticker)}</h2>
         <strong>{rupees(data.close[data.close.length - 1])}</strong>
         {day !== null && <span className={day < 0 ? 'down' : 'up'}>{signed(day, 2)}</span>}
         <small className="muted">
@@ -82,8 +64,11 @@ export default function PriceChart({ ticker }: { ticker: string }) {
         {[0, 0.5, 1].map((f) => (
           <line key={f} className="gridline" x1="0" x2={W} y1={H * f} y2={H * f} />
         ))}
-        <polyline className="line bench" points={points(view.index, min, max, W, H)} />
-        <polyline className="line stock" points={points(view.close, min, max, W, H)} />
+        {/* the key restarts the drawing when the stock or range changes */}
+        <g key={`${ticker}-${range}`} className="draw">
+          <polyline className="line bench" points={points(view.index, min, max, W, H)} />
+          <polyline className="line stock" points={points(view.close, min, max, W, H)} />
+        </g>
         {hover !== null && <line className="cross" x1={(i / (n - 1)) * W} x2={(i / (n - 1)) * W} y1="0" y2={H} />}
       </svg>
       <dl className="stats">
@@ -97,5 +82,3 @@ export default function PriceChart({ ticker }: { ticker: string }) {
     </section>
   )
 }
-
-const fmt = (x: number | null) => (x === null ? 'n/a' : signed(x))

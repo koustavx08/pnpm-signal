@@ -40,3 +40,7 @@ Built: watchlist with last close, day change and 3-month sparkline; price chart 
 Common on Indian stock sites and now present: price chart with ranges, watchlist, key price statistics. Not present: fundamentals, financial statements, screeners, peer comparison.
 
 Dated evidence markers on the chart are not built, because the ledger stores no publication date.
+
+## Footer
+
+A full orange block with black text, large wordmark and roundel, shared by the overview and the desk. It is a deliberate, user-requested exception to the quiet use of orange elsewhere.

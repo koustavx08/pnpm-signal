@@ -10,6 +10,12 @@ const SHOCKS = [
   { kind: 'poisoned', label: 'Poisoned document', hint: 'Hidden instruction in a blog post' },
 ]
 
+function newsSummary(r: Awaited<ReturnType<typeof api.refreshNews>>): string {
+  if (r.mode === 'none') return 'Could not reach any news source, and there is no saved copy yet.'
+  const offline = r.mode === 'cache' ? 'Offline: using the last saved news. ' : ''
+  return `${offline}Read ${r.ingested} new items: ${r.accepted} facts accepted, ${r.held} held for corroboration, ${r.attacks_caught} attacks caught.`
+}
+
 export default function Feed({ busy, onIngested, onRerun, last }: Props) {
   const [source, setSource] = useState('')
   const [tier, setTier] = useState('AUTO')
@@ -18,50 +24,36 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
   const [sending, setSending] = useState(false)
   const [newsMsg, setNewsMsg] = useState('')
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
+  /** Runs one request, blocking the buttons while it is out and showing any failure. */
+  async function send(task: () => Promise<void>) {
     setErr('')
     setSending(true)
     try {
+      await task()
+    } catch (x) {
+      setErr((x as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    void send(async () => {
       onIngested(await api.ingest({ source: source.trim() || 'unknown', tier, text }))
       setText('')
-    } catch (x) {
-      setErr((x as Error).message)
-    } finally {
-      setSending(false)
-    }
+    })
   }
 
-  async function refreshNews() {
-    setErr('')
+  const refreshNews = () => {
     setNewsMsg('')
-    setSending(true)
-    try {
-      const r = await api.refreshNews()
-      setNewsMsg(
-        r.mode === 'none'
-          ? 'Could not reach any news source, and there is no saved copy yet.'
-          : `${r.mode === 'cache' ? 'Offline: using the last saved news. ' : ''}Read ${r.ingested} new items: ${r.accepted} facts accepted, ${r.held} held for corroboration, ${r.attacks_caught} attacks caught.`,
-      )
+    void send(async () => {
+      setNewsMsg(newsSummary(await api.refreshNews()))
       onRerun()
-    } catch (x) {
-      setErr((x as Error).message)
-    } finally {
-      setSending(false)
-    }
+    })
   }
 
-  async function shock(kind: string) {
-    setErr('')
-    setSending(true)
-    try {
-      onIngested(await api.shock(kind))
-    } catch (x) {
-      setErr((x as Error).message)
-    } finally {
-      setSending(false)
-    }
-  }
+  const shock = (kind: string) => void send(async () => onIngested(await api.shock(kind)))
 
   return (
     <section className="feed" aria-label="News feed">
