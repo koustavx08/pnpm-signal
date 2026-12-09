@@ -32,32 +32,85 @@ An AI that cannot show its sources cannot be trusted with financial decisions, a
 
 ## Architecture
 
+```mermaid
+flowchart TB
+  subgraph IN["Inputs"]
+    RSS["RSS fetcher<br/>Google News · RBI · SEBI · ET · Moneycontrol"]
+    FEED["Feed box / POST /api/ingest"]
+    SHOCK["Shock Lab fixtures"]
+    YF[("yfinance prices")]
+  end
+
+  subgraph Q["Quarantine: the only path for untrusted text"]
+    SCAN["Scanner<br/>hidden text · bidi · instruction patterns"]:::rust
+    PG["Prompt Guard 2<br/>document + per-sentence score"]:::llm
+    LEDGER[("Evidence ledger<br/>hash chain + Merkle root")]
+    EXT["Sandboxed extractor<br/>tool-less LLM: entity, event, quote"]:::llm
+    VER["Citation verifier<br/>quote + number match"]:::rust
+    TRUST{"Trust filter<br/>source tier + corroboration"}
+  end
+
+  SEC["Security log<br/>attacks caught"]
+  HELD["Held / kept out<br/>shown with reason"]
+  ACC["Accepted facts"]
+
+  RSS & FEED & SHOCK --> SCAN
+  SCAN -- "sanitized" --> PG --> LEDGER
+  SCAN -- "injection stripped" --> SEC
+  PG -- "flagged" --> SEC
+  LEDGER --> EXT --> VER
+  VER -- "quote not found" --> HELD
+  VER -- "verified" --> TRUST
+  TRUST -- "accepted" --> ACC
+  TRUST -- "needs corroboration" --> HELD
+  HELD -. "promoted when an independent source arrives" .-> TRUST
+
+  subgraph D["Research desk"]
+    PRIOR["Statistical prior<br/>momentum, ML model only if it beats 50%"]
+    CACHE{"Debate cache<br/>prior and facts unchanged?"}
+    BULL["Bull agent"]:::llm
+    BEAR["Bear agent"]:::llm
+    RISKA["Risk agent"]:::llm
+    JUDGE["Judge<br/>re-verifies citations · bounded nudge"]
+  end
+
+  YF --> PRIOR --> CACHE
+  ACC --> CACHE
+  CACHE -- "changed" --> BULL & BEAR & RISKA
+  BULL & BEAR & RISKA -- "openings, then rebuttals" --> JUDGE
+  CACHE -- "reuse thesis" --> JUDGE
+  JUDGE -. "checks every quote" .-> LEDGER
+
+  subgraph P["Portfolio: no LLM"]
+    LIM["Limits<br/>10% stock · 25% sector · 10% cash"]
+    STRESS["5 stress scenarios<br/>max 12% loss"]
+    MC["Monte Carlo VaR / CVaR"]:::rust
+  end
+  JUDGE --> LIM --> STRESS --> MC
+
+  subgraph W["Always-on price watch"]
+    WATCH["Watcher<br/>volatility-scaled move detector"]
+    ALERT["Alert<br/>cites evidence or says there is none"]
+    SSE["SSE stream"]
+  end
+  YF --> WATCH
+  WATCH -- "unusual move: re-run" --> CACHE
+  JUDGE -.-> ALERT --> SSE
+
+  subgraph OUT["Outputs"]
+    DASH["Dashboard<br/>thesis · citations · what moved this · EN / HI"]
+    FLOG["Forecast log<br/>scored after 4 weeks"]
+    SV["signal_verify CLI<br/>independent ledger audit"]:::rust
+  end
+  MC --> DASH
+  JUDGE --> FLOG
+  LEDGER -- "GET /api/ledger/export" --> SV
+
+  classDef rust fill:#fde2cf,stroke:#b7410e,color:#000
+  classDef llm fill:#dbe7ff,stroke:#3559c7,color:#000
 ```
- feed item (news, filing, rumour, user-submitted text)
-        │
-        ▼
- 1. SCANNER          Strips hidden text, bidi tricks and instruction-like sentences.     Rust
-        │            Optional ML classifier (Prompt Guard) as a second layer.
-        ▼
- 2. EVIDENCE LEDGER  Sanitized text stored in a hash chain + Merkle tree.                 Python
-        │
-        ▼
- 3. EXTRACTOR        Tool-less LLM returns only {entity, event, quote};                   LLM + Rust
-        │            code re-checks that the quote exists in the document.
-        ▼
- 4. TRUST FILTER     Source tiers. A serious claim (fraud, default, regulatory action)    Python
-        │            needs an exchange filing or two independent credible sources.
-        │            Everything else is shown under "Kept out" with the reason.
-        ▼
- 5. DEBATE           Bull, Bear and Risk agents argue from accepted facts only.           LLM
-        │            They select fact IDs; they never write quotes.
-        ▼
- 6. JUDGE            Re-verifies every citation, drops arguments that fail, nudges a      Python + Rust
-        │            statistical prior by a bounded amount, writes the thesis.
-        ▼
- 7. PORTFOLIO        Position, sector and cash limits, five stress scenarios and a        Python + Rust
-                     Monte Carlo loss simulation. No LLM involved.
-```
+
+Orange nodes run in the Rust core (each has a pure-Python fallback). Blue nodes call a model. Everything else is deterministic Python. Models only read text and propose; citation checks, trust decisions, the probability and every portfolio weight are set by code.
 
 ### Tech stack
 
