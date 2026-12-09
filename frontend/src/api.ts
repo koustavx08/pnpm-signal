@@ -18,7 +18,7 @@ const post = (url: string, body?: unknown) =>
 
 export const api = {
   health: () => fetch('/api/health').then(j<Health>),
-  analyze: (tickers: string[]) => post('/api/analyze', { tickers }).then(j<Analysis>),
+  analyze: (tickers: string[], deep: string[]) => post('/api/analyze', { tickers, deep }).then(j<Analysis>),
   ingest: (b: { source: string; tier: string; text: string; title?: string }) => post('/api/ingest', b).then(j<IngestResult>),
   shock: (kind: string) => post(`/api/shock/${kind}`).then(j<IngestResult>),
   doc: (id: string) => fetch(`/api/doc/${id}`).then(j<Doc>),

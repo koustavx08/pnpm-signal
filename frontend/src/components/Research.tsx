@@ -12,7 +12,11 @@ type Props = {
   onCite: (c: Claim) => void
 }
 
-const DIRECTION: Record<string, string> = { outperform: 'Leans to beat the index', underperform: 'Leans to lag the index', neutral: 'No clear lean' }
+const DIRECTION: Record<string, string> = {
+  outperform: 'Leans to beat the index',
+  underperform: 'Leans to lag the index',
+  neutral: 'No clear lean',
+}
 
 export default function Research({ analysis, selected, onSelect, cited, onCite }: Props) {
   const rows = Object.values(analysis.theses).sort((a, b) => b.probability - a.probability)
@@ -26,7 +30,11 @@ export default function Research({ analysis, selected, onSelect, cited, onCite }
           const ch = analysis.changes.find((c) => c.ticker === t.ticker)
           return (
             <li key={t.ticker}>
-              <button className={t.ticker === selected ? 'row on' : 'row'} onClick={() => onSelect(t.ticker)} aria-pressed={t.ticker === selected}>
+              <button
+                className={t.ticker === selected ? 'row on' : 'row'}
+                onClick={() => onSelect(t.ticker)}
+                aria-pressed={t.ticker === selected}
+              >
                 <span className="who">
                   <strong>{WATCHLIST[t.ticker] ?? t.ticker}</strong>
                   <small>{t.ticker}</small>
@@ -80,7 +88,12 @@ function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; c
         <h2>{WATCHLIST[th.ticker] ?? th.ticker}</h2>
         <p className="lede">{head}</p>
         <p className="meta">
-          {DIRECTION[th.direction]}. Starting point {pct(th.prior, 1)}, evidence moved it {signed(th.adjustment)}. Citation check:{' '}
+          {DIRECTION[th.direction]}. How we got {pct(th.probability, 1)}: 50% coin-flip baseline, {signed(th.prior - 0.5)} from price
+          momentum, {signed(th.adjustment)} from verified evidence (capped, set by code, not by the AI).{' '}
+          {th.engine === 'ai'
+            ? 'Debated by the AI agents.'
+            : 'Debated by free rule-based agents (open a stock with evidence to run the AI debate).'}{' '}
+          Staying near 50% is deliberate: our backtests found no reliable edge. Citation check:{' '}
           <strong className={th.citation_accuracy === 1 ? 'ok' : 'held-text'}>
             {th.verified.filter((v) => v.ok).length} of {th.verified.length} claims verified
           </strong>
@@ -118,7 +131,9 @@ function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; c
             <strong>The judge:</strong> {th.reasoning}
           </p>
         )}
-        {!th.accepted_arguments.length && <p className="muted">No verified evidence yet. Add an item to the feed to give the agents something to argue about.</p>}
+        {!th.accepted_arguments.length && (
+          <p className="muted">No verified evidence yet. Add an item to the feed to give the agents something to argue about.</p>
+        )}
       </section>
 
       {th.dropped_arguments.length > 0 && (
@@ -140,10 +155,16 @@ function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; c
         <div className="simple-head">
           <h3>In plain words</h3>
           <div className="seg" role="group" aria-label="Language">
-            <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>English</button>
-            <button className={lang === 'hi' ? 'on' : ''} onClick={() => setLang('hi')} lang="hi">हिन्दी</button>
+            <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>
+              English
+            </button>
+            <button className={lang === 'hi' ? 'on' : ''} onClick={() => setLang('hi')} lang="hi">
+              हिन्दी
+            </button>
           </div>
-          <button className="link" onClick={listen}>Listen</button>
+          <button className="link" onClick={listen}>
+            Listen
+          </button>
         </div>
         {explain.map((l, i) => (
           <p key={i} lang={lang === 'hi' ? 'hi' : 'en'}>

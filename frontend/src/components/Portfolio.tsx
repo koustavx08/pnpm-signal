@@ -24,13 +24,17 @@ export default function Portfolio({ p }: { p: P }) {
           {w.map(([t, x]) => (
             <li key={t}>
               <span>{WATCHLIST[t] ?? t}</span>
-              <span className="bar"><i style={{ width: `${(x / 0.1) * 100}%` }} /></span>
+              <span className="bar">
+                <i style={{ width: `${(x / 0.1) * 100}%` }} />
+              </span>
               <span className="num">{pct(x, 1)}</span>
             </li>
           ))}
           <li>
             <span>Cash</span>
-            <span className="bar"><i className="cash" style={{ width: `${Math.min(100, p.cash * 100)}%` }} /></span>
+            <span className="bar">
+              <i className="cash" style={{ width: `${Math.min(100, p.cash * 100)}%` }} />
+            </span>
             <span className="num">{pct(p.cash, 1)}</span>
           </li>
         </ul>
@@ -45,7 +49,9 @@ export default function Portfolio({ p }: { p: P }) {
         ))}
       </ul>
       {p.notes.map((n, i) => (
-        <p key={i} className="note">{n}</p>
+        <p key={i} className="note">
+          {n}
+        </p>
       ))}
 
       <h3>If markets turn</h3>
@@ -53,7 +59,9 @@ export default function Portfolio({ p }: { p: P }) {
         {p.stress.map((s) => (
           <li key={s.scenario}>
             <span>{s.scenario}</span>
-            <span className="bar"><i className="loss" style={{ width: `${(-s.portfolio_loss / worst) * 100}%` }} /></span>
+            <span className="bar">
+              <i className="loss" style={{ width: `${(-s.portfolio_loss / worst) * 100}%` }} />
+            </span>
             <span className="num">{signed(s.portfolio_loss, 2)}</span>
           </li>
         ))}
@@ -67,9 +75,17 @@ export default function Portfolio({ p }: { p: P }) {
             <strong>{pct(p.monte_carlo.cvar95 ?? 0, 1)}</strong>. The chance of losing more than {pct(p.monte_carlo.limit ?? 0.12)} is{' '}
             <strong>{pct(p.monte_carlo.p_breach ?? 0, 2)}</strong>.
           </p>
+          {p.monte_carlo.mdd95 !== undefined && (
+            <p>
+              Along the way (peak to trough, not just the end), the typical worst dip is{' '}
+              <strong>{pct(p.monte_carlo.mdd_median ?? 0, 1)}</strong> and 19 in 20 months stay above a{' '}
+              <strong>{pct(p.monte_carlo.mdd95, 1)}</strong> drawdown. The chance of a drawdown past the {pct(p.monte_carlo.limit ?? 0.12)}{' '}
+              limit is <strong>{pct(p.monte_carlo.p_mdd_breach ?? 0, 2)}</strong>.
+            </p>
+          )}
           <p className="muted small">
-            Simulated by the {p.monte_carlo.engine === 'rust' ? 'Rust' : 'Python'} risk engine. A simple model with normal shocks, so real losses can
-            be larger.
+            Simulated by the {p.monte_carlo.engine === 'rust' ? 'Rust' : 'Python'} risk engine. A simple model with normal shocks, so real
+            losses can be larger.
           </p>
         </>
       )}

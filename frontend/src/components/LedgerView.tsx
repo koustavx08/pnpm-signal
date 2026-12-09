@@ -9,8 +9,14 @@ export default function LedgerView({ version }: { version: number }) {
   const [err, setErr] = useState('')
 
   const load = useCallback(() => {
-    api.ledger().then(setRows).catch((e: Error) => setErr(e.message))
-    api.verify().then(setVer).catch((e: Error) => setErr(e.message))
+    api
+      .ledger()
+      .then(setRows)
+      .catch((e: Error) => setErr(e.message))
+    api
+      .verify()
+      .then(setVer)
+      .catch((e: Error) => setErr(e.message))
   }, [])
   useEffect(load, [load, version])
 

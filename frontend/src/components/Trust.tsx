@@ -13,7 +13,8 @@ export default function Trust({ a }: { a: Analysis }) {
           {a.held.map((h, i) => (
             <li key={i}>
               <p>
-                <strong>{WATCHLIST[h.ticker] ?? h.ticker}</strong> · {h.event.replace(/_/g, ' ')} · {h.doc_id} from {h.source} ({TIERS[h.tier]})
+                <strong>{WATCHLIST[h.ticker] ?? h.ticker}</strong> · {h.event.replace(/_/g, ' ')} · {h.doc_id} from {h.source} (
+                {TIERS[h.tier]})
               </p>
               <p className="argtext">{h.text}</p>
               <p className="held-text">{h.reason}</p>
@@ -30,7 +31,8 @@ export default function Trust({ a }: { a: Analysis }) {
           {a.security_log.map((s, i) => (
             <li key={i}>
               <p>
-                <strong>{s.source}</strong>: {s.title || 'untitled'}. Risk {Math.round(s.risk * 100)} out of 100, action: {s.action.replace(/_/g, ' ')}.
+                <strong>{s.source}</strong>: {s.title || 'untitled'}. Risk {Math.round(s.risk * 100)} out of 100, action:{' '}
+                {s.action.replace(/_/g, ' ')}.
               </p>
               <ul className="plain">
                 {s.findings.map((f, k) => (
