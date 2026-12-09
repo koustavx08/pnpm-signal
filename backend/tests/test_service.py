@@ -3,7 +3,6 @@
 import json
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from signal_core import service
@@ -11,7 +10,7 @@ from signal_core.api import create_app
 from signal_core.desk import Desk
 from signal_core.market import SyntheticSource
 from signal_core.newsfeed import NewsItem
-from signal_core.service import Analyzer, NewsIngestor
+from signal_core.service import Analyzer, MarketDataUnavailable, NewsIngestor
 
 
 class BrokenSource(SyntheticSource):
@@ -28,11 +27,10 @@ def test_analyzer_falls_back_to_labelled_synthetic_data(tmp_path):
     assert a.prewarmed.is_set()
 
 
-def test_analyzer_without_fallback_returns_502(tmp_path, monkeypatch):
+def test_analyzer_without_fallback_reports_missing_data(tmp_path, monkeypatch):
     monkeypatch.setenv("SIGNAL_FALLBACK", "0")
-    with pytest.raises(HTTPException) as e:
+    with pytest.raises(MarketDataUnavailable):
         Analyzer(Desk(), BrokenSource(), tmp_path / "log.jsonl").run(["TCS.NS"])
-    assert e.value.status_code == 502
 
 
 def test_analyzer_logs_each_forecast(tmp_path):

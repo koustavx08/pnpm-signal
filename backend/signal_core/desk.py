@@ -7,6 +7,7 @@ and returns what changed versus the previous run, so the UI can show "what moved
 from __future__ import annotations
 
 import hashlib
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
@@ -61,6 +62,7 @@ class Desk:
 
     def __post_init__(self):
         self.quarantine = Quarantine(self.ledger, self.extractor, self.guard)
+        self._feed_lock = threading.Lock()  # accepted and held facts are updated together
         self.accepted: list[Fact] = []
         self.held: list[dict] = []
         self._last: dict[str, Thesis] = {}
@@ -69,22 +71,23 @@ class Desk:
 
     # --- feed -----------------------------------------------------------
     def ingest(self, *, source: str, tier: Tier, text: str, title: str = "", url: str = "") -> IngestResult:
-        res = self.quarantine.ingest(source=source, tier=tier, text=text, title=title, url=url)
-        self.accepted.extend(res.accepted)
-        for h in [*res.held, *res.dropped]:
-            self.held.append(
-                {
-                    "doc_id": res.doc.doc_id,
-                    "source": res.doc.source,
-                    "tier": int(res.doc.tier),
-                    "ticker": h.fact.ticker,
-                    "event": h.fact.event_type,
-                    "text": h.fact.summary,
-                    "reason": h.reason,
-                }
-            )
-        self._promote()
-        return res
+        with self._feed_lock:
+            res = self.quarantine.ingest(source=source, tier=tier, text=text, title=title, url=url)
+            self.accepted.extend(res.accepted)
+            for h in [*res.held, *res.dropped]:
+                self.held.append(
+                    {
+                        "doc_id": res.doc.doc_id,
+                        "source": res.doc.source,
+                        "tier": int(res.doc.tier),
+                        "ticker": h.fact.ticker,
+                        "event": h.fact.event_type,
+                        "text": h.fact.summary,
+                        "reason": h.reason,
+                    }
+                )
+            self._promote()
+            return res
 
     def _promote(self) -> None:
         """A held fact becomes accepted once later sources corroborate it."""

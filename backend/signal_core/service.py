@@ -8,13 +8,15 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import HTTPException
-
 from . import newsfeed
 from .desk import Desk
 from .market import INDEX_TICKER, PriceSource, SyntheticSource, aligned
 from .models import Tier
 from .universe import find_entities
+
+
+class MarketDataUnavailable(RuntimeError):
+    """No real prices, and the synthetic fallback is switched off."""
 
 
 def ingest_payload(res) -> dict:
@@ -73,7 +75,7 @@ class Analyzer:
             return self.source, self.source.history(INDEX_TICKER), {t: self.source.history(t) for t in chosen}
         except Exception as e:
             if os.getenv("SIGNAL_FALLBACK", "1") != "1":
-                raise HTTPException(502, "market data unavailable") from e
+                raise MarketDataUnavailable("market data unavailable") from e
         used = SyntheticSource()  # labelled "synthetic-demo": the UI shows a Demo data badge, never passes as real
         return used, used.history(INDEX_TICKER), {t: used.history(t) for t in chosen}
 

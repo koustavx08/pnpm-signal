@@ -16,6 +16,8 @@ from pathlib import Path
 
 import httpx
 
+from .stability import CircuitBreaker
+
 DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
 DEFAULT_MODEL = (
     "minimaxai/minimax-m3.1-flash"  # verify with scripts/check_llm.py: provider model names change (gpt-oss-120b is gone from NIM)
@@ -80,7 +82,10 @@ class ChatClient:
         self.last_model = model
         self.limiter = RateLimiter(rpm) if rpm else None  # None = unlimited (tests, paid tiers)
         self.max_retries, self.backoff = max_retries, backoff
-        self._http = httpx.Client(timeout=timeout, transport=transport, headers={"Authorization": f"Bearer {api_key}"})
+        self.breakers: dict[str, CircuitBreaker] = {}  # per model, so one that is down does not block the others
+        self._http = httpx.Client(
+            timeout=httpx.Timeout(timeout, connect=10.0), transport=transport, headers={"Authorization": f"Bearer {api_key}"}
+        )
         self.usage = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "errors": 0}
 
     @classmethod
@@ -111,12 +116,19 @@ class ChatClient:
         """Try the main model, then each fallback; raises LLMError only if all fail."""
         err: LLMError | None = None
         for m in [self.model, *self.fallbacks]:
+            breaker = self.breakers.setdefault(m, CircuitBreaker(failures=3, reset_s=60))
+            if not breaker.allows():
+                err = err or LLMError(f"{m} is paused after repeated failures")
+                continue
             try:
                 out = self._chat_json(m, system, user, max_tokens)
-                self.last_model = m
-                return out
             except LLMError as e:
+                breaker.failed()
                 err = e
+                continue
+            breaker.succeeded()
+            self.last_model = m
+            return out
         raise err or LLMError("no model configured")
 
     def _chat_json(self, model: str, system: str, user: str, max_tokens: int) -> dict:

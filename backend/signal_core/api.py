@@ -8,9 +8,9 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import native, newsfeed
@@ -21,7 +21,7 @@ from .market import PriceSource, SyntheticSource, YFinanceSource
 from .models import Tier
 from .schemas import AnalyzeBody, IngestBody
 from .security import RateLimit, SecurityHeaders
-from .service import Analyzer, NewsIngestor, ingest_payload
+from .service import Analyzer, MarketDataUnavailable, NewsIngestor, ingest_payload
 from .shocks import SHOCKS
 from .universe import UNIVERSE
 from .watcher import PriceWatcher
@@ -81,6 +81,12 @@ def _serve_dashboard(app: FastAPI) -> None:
         return FileResponse(dist / "index.html")
 
 
+def _paused_dependencies(source: PriceSource, llm: ChatClient | None) -> list[str]:
+    """Outbound services currently skipped by their circuit breaker."""
+    paused = [source.name] if (b := getattr(source, "breaker", None)) and b.is_open else []
+    return paused + [model for model, breaker in (llm.breakers if llm else {}).items() if breaker.is_open]
+
+
 def _add_system_routes(app: FastAPI, desk: Desk, watcher: PriceWatcher, analyzer: Analyzer, llm: ChatClient | None) -> None:
     @app.get("/api/health")
     def health():
@@ -96,6 +102,7 @@ def _add_system_routes(app: FastAPI, desk: Desk, watcher: PriceWatcher, analyzer
             "llm_last_model": llm.last_model if llm else None,
             "llm_fallbacks": getattr(desk.extractor, "fallbacks", 0),
             "prewarmed": analyzer.prewarmed.is_set(),
+            "paused": _paused_dependencies(analyzer.source, llm),
         }
 
     @app.get("/api/universe")
@@ -122,7 +129,7 @@ def _add_feed_routes(app: FastAPI, desk: Desk, news: NewsIngestor, limited: list
         return ingest(IngestBody(**{**SHOCKS[kind], "tier": int(SHOCKS[kind]["tier"])}))
 
     @app.post("/api/news/refresh", dependencies=limited)
-    def news_refresh(max_items: int = 16, per_company: int = 3):
+    def news_refresh(max_items: int = Query(16, ge=1, le=40), per_company: int = Query(3, ge=1, le=5)):
         return news.refresh(max_items, per_company)
 
 
@@ -234,6 +241,11 @@ def create_app(
 
     app = FastAPI(title="Signal research desk", lifespan=lifespan)
     _add_security(app)
+
+    @app.exception_handler(MarketDataUnavailable)
+    def _no_market_data(_request, exc: MarketDataUnavailable):
+        return JSONResponse({"detail": str(exc)}, status_code=502)
+
     limited = [Depends(RateLimit(int(os.getenv("SIGNAL_RATE_LIMIT", "60"))))]
     app.state.desk, app.state.watcher, app.state.source = desk, watcher, src
     _add_system_routes(app, desk, watcher, analyzer, llm)

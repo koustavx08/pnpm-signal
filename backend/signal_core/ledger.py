@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import threading
 from datetime import UTC, datetime
 
 from . import merkle
@@ -24,6 +25,7 @@ def sha256(s: str) -> str:
 class Ledger:
     def __init__(self, path: str = ":memory:"):
         self.db = sqlite3.connect(path, check_same_thread=False)
+        self._lock = threading.RLock()  # one connection is shared by request threads; add() reads then writes
         self.db.execute(
             """CREATE TABLE IF NOT EXISTS docs (
                 seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -52,19 +54,20 @@ class Ledger:
         url: str = "",
         tainted: bool = False,
     ) -> Document:
-        n = self.db.execute("SELECT COUNT(*) FROM docs").fetchone()[0] + 1
-        doc_id = f"doc_{n:04d}"
-        prev = self._last_hash()
-        content_hash = sha256(text)
-        raw_hash = sha256(raw_text if raw_text is not None else text)
-        entry = self._entry_hash(prev, doc_id, source, content_hash, raw_hash)
-        self.db.execute(
-            "INSERT INTO docs (doc_id,source,url,tier,title,text,raw_hash,content_hash,prev_hash,entry_hash,tainted)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (doc_id, source, url, int(tier), title, text, raw_hash, content_hash, prev, entry, int(tainted)),
-        )
-        self.db.commit()
-        return self.get(doc_id)  # type: ignore[return-value]
+        with self._lock:
+            n = self.db.execute("SELECT COUNT(*) FROM docs").fetchone()[0] + 1
+            doc_id = f"doc_{n:04d}"
+            prev = self._last_hash()
+            content_hash = sha256(text)
+            raw_hash = sha256(raw_text if raw_text is not None else text)
+            entry = self._entry_hash(prev, doc_id, source, content_hash, raw_hash)
+            self.db.execute(
+                "INSERT INTO docs (doc_id,source,url,tier,title,text,raw_hash,content_hash,prev_hash,entry_hash,tainted)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (doc_id, source, url, int(tier), title, text, raw_hash, content_hash, prev, entry, int(tainted)),
+            )
+            self.db.commit()
+            return self.get(doc_id)  # type: ignore[return-value]
 
     @staticmethod
     def _row(r) -> Document:
@@ -83,11 +86,14 @@ class Ledger:
         )
 
     def get(self, doc_id: str) -> Document | None:
-        r = self.db.execute("SELECT * FROM docs WHERE doc_id=?", (doc_id,)).fetchone()
+        with self._lock:
+            r = self.db.execute("SELECT * FROM docs WHERE doc_id=?", (doc_id,)).fetchone()
         return self._row(r) if r else None
 
     def all(self) -> list[Document]:
-        return [self._row(r) for r in self.db.execute("SELECT * FROM docs ORDER BY seq")]
+        with self._lock:
+            rows = self.db.execute("SELECT * FROM docs ORDER BY seq").fetchall()
+        return [self._row(r) for r in rows]
 
     # --- blockchain-style anchoring -----------------------------------
     def merkle_root(self) -> str:

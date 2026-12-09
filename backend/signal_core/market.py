@@ -15,7 +15,10 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel
 
+from .stability import CircuitBreaker
+
 INDEX_TICKER = "^NSEI"
+REQUEST_TIMEOUT_S = 10
 
 
 class Quote(BaseModel):
@@ -48,6 +51,7 @@ class YFinanceSource:
     def __init__(self, period: str = "2y", ttl: float = 3600.0):
         self.period, self.ttl = period, ttl
         self._cache: dict[str, tuple[float, pd.Series]] = {}
+        self.breaker = CircuitBreaker(failures=5, reset_s=60)
 
     def history(self, ticker: str) -> pd.Series:
         import yfinance as yf
@@ -55,16 +59,23 @@ class YFinanceSource:
         hit = self._cache.get(ticker)
         if hit and time.time() - hit[0] < self.ttl:
             return hit[1]
+        if not self.breaker.allows():
+            if hit:
+                return hit[1]
+            raise RuntimeError(f"price service paused after repeated failures; no copy of {ticker}")
         try:
-            df = yf.Ticker(ticker).history(period=self.period, auto_adjust=True)
+            df = yf.Ticker(ticker).history(period=self.period, auto_adjust=True, timeout=REQUEST_TIMEOUT_S)
         except Exception:
+            self.breaker.failed()
             if hit:  # Yahoo is rate-limiting or down: serve the last good copy rather than fail
                 return hit[1]
             raise
         if df.empty:
+            self.breaker.failed()
             if hit:
                 return hit[1]
             raise RuntimeError(f"no price history for {ticker}")
+        self.breaker.succeeded()
         s = df["Close"].copy()
         s.index = pd.DatetimeIndex(s.index).tz_localize(None).normalize()
         self._cache[ticker] = (time.time(), s)
@@ -73,7 +84,7 @@ class YFinanceSource:
     def quote(self, ticker: str) -> Quote:
         import yfinance as yf
 
-        intra = yf.Ticker(ticker).history(period="2d", interval="5m")["Close"].dropna()
+        intra = yf.Ticker(ticker).history(period="2d", interval="5m", timeout=REQUEST_TIMEOUT_S)["Close"].dropna()
         if intra.empty:
             raise RuntimeError(f"no intraday data for {ticker}")
         daily = self.history(ticker)
