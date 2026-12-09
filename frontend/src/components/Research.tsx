@@ -1,74 +1,43 @@
 import Scorecard from './Scorecard'
+import ForecastChart from './ForecastChart'
+import PriceChart from './PriceChart'
+import Fold from './Fold'
 import { useState } from 'react'
-import { WATCHLIST, pct, signed } from '../api'
 import { explainSimply, type Lang } from '../explain'
 import type { Analysis, Argument, Claim, Thesis } from '../types'
 
 type Props = {
-  analysis: Analysis
+  analysis: Analysis | null
   selected: string
-  onSelect: (t: string) => void
   cited: Claim | null
   onCite: (c: Claim) => void
 }
 
-const DIRECTION: Record<string, string> = {
-  outperform: 'Leans to beat the index',
-  underperform: 'Leans to lag the index',
-  neutral: 'No clear lean',
-}
-
-export default function Research({ analysis, selected, onSelect, cited, onCite }: Props) {
-  const rows = Object.values(analysis.theses).sort((a, b) => b.probability - a.probability)
-  const th = analysis.theses[selected]
-  const change = analysis.changes.find((c) => c.ticker === selected)
+export default function Research({ analysis, selected, cited, onCite }: Props) {
+  const th = analysis?.theses[selected]
+  const change = analysis?.changes.find((c) => c.ticker === selected)
 
   return (
     <div>
-      <ul className="rows" aria-label="Stocks">
-        {rows.map((t) => {
-          const ch = analysis.changes.find((c) => c.ticker === t.ticker)
-          return (
-            <li key={t.ticker}>
-              <button
-                className={t.ticker === selected ? 'row on' : 'row'}
-                onClick={() => onSelect(t.ticker)}
-                aria-pressed={t.ticker === selected}
-              >
-                <span className="who">
-                  <strong>{WATCHLIST[t.ticker] ?? t.ticker}</strong>
-                  <small>{t.ticker}</small>
-                </span>
-                <Range t={t} />
-                <span className="prob">{pct(t.probability)}</span>
-                <span className={ch && ch.before !== null ? (ch.delta < 0 ? 'delta down' : 'delta up') : 'delta'}>
-                  {ch && ch.before !== null ? signed(ch.delta) : ''}
-                </span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-      {th && <Detail th={th} change={change?.why ?? []} cited={cited} onCite={onCite} />}
+      {th && (
+        <Fold title="Forecast">
+          <ForecastChart th={th} />
+        </Fold>
+      )}
+      <Fold title="Price">
+        <PriceChart ticker={selected} />
+      </Fold>
+      {th && (
+        <Fold title="Evidence and debate">
+          <Detail th={th} change={change?.why ?? []} cited={cited} onCite={onCite} />
+        </Fold>
+      )}
     </div>
-  )
-}
-
-/** Where the 4-week probability and its uncertainty sit on a 30 to 70 percent scale. */
-function Range({ t }: { t: Thesis }) {
-  const sc = (x: number) => Math.max(0, Math.min(100, ((x - 0.3) / 0.4) * 100))
-  return (
-    <span className="range" role="img" aria-label={`${pct(t.probability)}, range ${pct(t.interval[0])} to ${pct(t.interval[1])}`}>
-      <i className="mid" />
-      <i className="band" style={{ left: `${sc(t.interval[0])}%`, width: `${sc(t.interval[1]) - sc(t.interval[0])}%` }} />
-      <i className="dot" style={{ left: `${sc(t.probability)}%` }} />
-    </span>
   )
 }
 
 function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; cited: Claim | null; onCite: (c: Claim) => void }) {
   const [lang, setLang] = useState<Lang>('en')
-  const head = th.thesis.split('\n')[0]
   const bull = th.accepted_arguments.filter((a) => a.stance === 'bull')
   const bear = th.accepted_arguments.filter((a) => a.stance === 'bear')
   const risk = th.accepted_arguments.filter((a) => a.stance === 'risk')
@@ -84,26 +53,19 @@ function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; c
 
   return (
     <article className="detail" aria-label={`Research on ${th.ticker}`}>
-      <header>
-        <h2>{WATCHLIST[th.ticker] ?? th.ticker}</h2>
-        <p className="lede">{head}</p>
-        <p className="meta">
-          {DIRECTION[th.direction]}. How we got {pct(th.probability, 1)}: 50% coin-flip baseline, {signed(th.prior - 0.5)} from price
-          momentum, {signed(th.adjustment)} from verified evidence (capped, set by code, not by the AI).{' '}
-          {th.engine === 'ai'
-            ? 'Debated by the AI agents.'
-            : 'Debated by free rule-based agents (open a stock with evidence to run the AI debate).'}{' '}
-          Staying near 50% is deliberate: our backtests found no reliable edge. Citation check:{' '}
-          <strong className={th.citation_accuracy === 1 ? 'ok' : 'held-text'}>
-            {th.verified.filter((v) => v.ok).length} of {th.verified.length} claims verified
-          </strong>
-          .
-        </p>
-      </header>
+      <p className="meta">
+        <strong className={th.citation_accuracy === 1 ? 'ok' : 'held-text'}>
+          {th.verified.length
+            ? `${th.verified.filter((v) => v.ok).length} of ${th.verified.length} claims passed the source check.`
+            : 'No news claims to check yet.'}
+        </strong>{' '}
+        {th.engine === 'ai' ? 'AI agents argued this case.' : 'Rule-based agents argued this case.'} Code, not the AI, sets how far news can
+        move the forecast.
+      </p>
 
       {change.length > 0 && (
         <section className="changed">
-          <h3>What moved this</h3>
+          <h3>What changed since the last run</h3>
           <ul className="plain">
             {change.map((c, i) => (
               <li key={i}>{c}</li>
@@ -113,14 +75,13 @@ function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; c
       )}
 
       <section>
-        <h3>The debate</h3>
-        <h4 className="round">Round 1: opening statements</h4>
+        <h4 className="round">Opening arguments</h4>
         <Side title="For" args={bull.filter((a) => (a.round ?? 1) === 1)} cited={cited} onCite={onCite} />
         <Side title="Against" args={bear.filter((a) => (a.round ?? 1) === 1)} cited={cited} onCite={onCite} />
         <Side title="Risks" args={risk.filter((a) => (a.round ?? 1) === 1)} cited={cited} onCite={onCite} />
         {th.accepted_arguments.some((a) => a.round === 2) && (
           <>
-            <h4 className="round">Round 2: replies and concessions</h4>
+            <h4 className="round">Replies</h4>
             <Side title="For" args={bull.filter((a) => a.round === 2)} cited={cited} onCite={onCite} />
             <Side title="Against" args={bear.filter((a) => a.round === 2)} cited={cited} onCite={onCite} />
             <Side title="Risks" args={risk.filter((a) => a.round === 2)} cited={cited} onCite={onCite} />
@@ -132,13 +93,13 @@ function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; c
           </p>
         )}
         {!th.accepted_arguments.length && (
-          <p className="muted">No verified evidence yet. Add an item to the feed to give the agents something to argue about.</p>
+          <p className="muted">No checked news for this stock yet. Add a news item or try a scenario to see the agents respond.</p>
         )}
       </section>
 
       {th.dropped_arguments.length > 0 && (
         <section>
-          <h3>Removed for failing the citation check</h3>
+          <h3>Claims we removed: the source did not back them</h3>
           <ul className="plain">
             {th.dropped_arguments.map((d, i) => (
               <li key={i} className="held-text">

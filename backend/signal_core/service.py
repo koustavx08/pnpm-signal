@@ -12,7 +12,7 @@ from fastapi import HTTPException
 
 from . import newsfeed
 from .desk import Desk
-from .market import INDEX_TICKER, PriceSource, SyntheticSource
+from .market import INDEX_TICKER, PriceSource, SyntheticSource, aligned
 from .models import Tier
 from .universe import find_entities
 
@@ -48,6 +48,19 @@ class Analyzer:
         self.prewarmed.set()
         self._log(res, prices, index)
         return res
+
+    def price_series(self, ticker: str, points: int = 500) -> dict:
+        """Daily closes for one stock beside the index on the same dates, for the dashboard chart."""
+        used, index, prices = self._fetch([ticker])
+        s, i = aligned(prices[ticker], index)
+        s, i = s.iloc[-points:], i.iloc[-points:]
+        return {
+            "ticker": ticker,
+            "source": used.name,
+            "dates": [d.date().isoformat() for d in s.index],
+            "close": [round(float(v), 2) for v in s],
+            "index": [round(float(v), 2) for v in i],
+        }
 
     def run_quietly(self, chosen: list[str]) -> None:
         try:

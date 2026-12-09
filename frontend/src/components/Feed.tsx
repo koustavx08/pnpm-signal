@@ -65,9 +65,9 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
 
   return (
     <section className="feed" aria-label="News feed">
-      <h2>Add to the feed</h2>
+      <h2>Add news</h2>
       <button type="button" className="secondary" disabled={sending || busy} onClick={refreshNews}>
-        {sending ? 'Fetching…' : 'Fetch latest news and filings'}
+        {sending ? 'Fetching…' : 'Get the latest news'}
       </button>
       {newsMsg && (
         <p className="muted small" role="status">
@@ -95,11 +95,11 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={5}
-            placeholder="Paste a headline, filing excerpt or message"
+            placeholder="Paste a headline, filing or forwarded message"
           />
         </label>
         <button className="primary" disabled={sending || text.trim().length < 10}>
-          {sending ? 'Checking…' : 'Add and check'}
+          {sending ? 'Checking…' : 'Check this item'}
         </button>
       </form>
       {err && (
@@ -108,7 +108,7 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
         </p>
       )}
 
-      <h2>Try a market shock</h2>
+      <h2>Try a scenario</h2>
       <ul className="shocks">
         {SHOCKS.map((s) => (
           <li key={s.kind}>
@@ -120,7 +120,7 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
         ))}
       </ul>
       <button className="rerun" onClick={onRerun} disabled={busy}>
-        {busy ? 'Re-running…' : 'Re-run analysis'}
+        {busy ? 'Updating…' : 'Update forecasts'}
       </button>
 
       {last && <IngestSummary r={last} />}

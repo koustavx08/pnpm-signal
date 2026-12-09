@@ -130,6 +130,12 @@ def create_app(
     def universe():
         return UNIVERSE
 
+    @app.get("/api/prices/{ticker}")
+    def price_history(ticker: str):
+        if ticker not in set(UNIVERSE.values()):
+            raise HTTPException(404, "unknown ticker")
+        return analyzer.price_series(ticker)
+
     @app.post("/api/ingest", dependencies=limited)
     def ingest(body: IngestBody):
         res = desk.ingest(source=body.source, tier=_tier(body.tier, body.source), text=body.text, title=body.title, url=body.url)

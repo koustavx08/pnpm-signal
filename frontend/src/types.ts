@@ -38,6 +38,7 @@ export type Thesis = {
   rounds?: number
   engine?: 'ai' | 'rules'
 }
+export type PriceSeries = { ticker: string; source: string; dates: string[]; close: number[]; index: number[] }
 export type Stress = { scenario: string; portfolio_loss: number }
 export type Portfolio = {
   weights: Record<string, number>
