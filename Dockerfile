@@ -11,7 +11,7 @@ WORKDIR /core
 COPY rust/signal_native/ ./
 RUN cargo build --release
 
-FROM python:3.11-slim
+FROM python:3.13-slim
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
