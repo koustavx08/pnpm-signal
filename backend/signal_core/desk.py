@@ -10,10 +10,12 @@ from dataclasses import dataclass, field
 import pandas as pd
 from pydantic import BaseModel
 
-from .agents import Thesis, Judge, run_debate
+from .agents import Judge, Thesis, run_debate
 from .forecast import baseline_prob, metrics_for
 from .ledger import Ledger
 from .llm import Extractor
+from .market import aligned
+from .ml import MLBaseline
 from .models import Fact, Tier
 from .quarantine import IngestResult, Quarantine
 from .risk import Candidate, Limits, PortfolioReport, build_portfolio
@@ -35,6 +37,8 @@ class Analysis(BaseModel):
     changes: list[Change]
     ledger_ok: bool
     ledger_msg: str
+    data_source: str = ""
+    model: dict = {}
     disclaimer: str = "Education and research only, not investment advice. Paper trading only. Forecasts are probabilities, not guarantees."
 
 
@@ -43,6 +47,7 @@ class Desk:
     ledger: Ledger = field(default_factory=Ledger)
     extractor: Extractor | None = None
     limits: Limits = field(default_factory=Limits)
+    model: MLBaseline | None = None
 
     def __post_init__(self):
         self.quarantine = Quarantine(self.ledger, self.extractor)
@@ -50,25 +55,25 @@ class Desk:
         self.held: list[dict] = []
         self._last: dict[str, Thesis] = {}
 
+    # --- feed -----------------------------------------------------------
     def ingest(self, *, source: str, tier: Tier, text: str, title: str = "", url: str = "") -> IngestResult:
         res = self.quarantine.ingest(source=source, tier=tier, text=text, title=title, url=url)
         self.accepted.extend(res.accepted)
-        for h in res.held:
+        for h in [*res.held, *res.dropped]:
             self.held.append({"doc_id": res.doc.doc_id, "source": res.doc.source, "tier": int(res.doc.tier),
                               "ticker": h.fact.ticker, "event": h.fact.event_type, "text": h.fact.summary, "reason": h.reason})
-        for d in res.dropped:
-            self.held.append({"doc_id": res.doc.doc_id, "source": res.doc.source, "tier": int(res.doc.tier),
-                              "ticker": d.fact.ticker, "event": d.fact.event_type, "text": d.fact.summary, "reason": d.reason})
-        # promote earlier held facts that this item now corroborates
         self._promote()
         return res
 
     def _promote(self) -> None:
+        """A held fact becomes accepted once later sources corroborate it."""
         still = []
         for h in self.held:
             doc = self.ledger.get(h["doc_id"])
-            fact = next((f for f in self.quarantine_facts() if f.doc_id == h["doc_id"] and f.event_type == h["event"] and f.ticker == h["ticker"]), None)
-            if doc and fact and fact not in self.accepted and self.quarantine._judge(fact, doc) is None and not h["reason"].startswith("extractor"):
+            fact = next((f for f in self.quarantine_facts()
+                         if f.doc_id == h["doc_id"] and f.event_type == h["event"] and f.ticker == h["ticker"]), None)
+            if doc and fact and fact not in self.accepted and not h["reason"].startswith("extractor") \
+                    and self.quarantine._judge(fact, doc) is None:
                 self.accepted.append(fact)
             else:
                 still.append(h)
@@ -77,7 +82,7 @@ class Desk:
     def quarantine_facts(self) -> list[Fact]:
         return [f for f, _ in self.quarantine._facts]
 
-    def _facts_for(self, ticker: str) -> list[Fact]:
+    def facts_for(self, ticker: str) -> list[Fact]:
         out = []
         for f in self.accepted:
             if f.ticker == ticker:
@@ -86,17 +91,25 @@ class Desk:
                 out.append(f.model_copy(update={"ticker": ticker}))
         return out
 
-    def analyze(self, prices: dict[str, pd.Series], index: pd.Series) -> Analysis:
+    # --- analysis -------------------------------------------------------
+    def analyze_one(self, ticker: str, series: pd.Series, index: pd.Series, source: str = "yfinance") -> tuple[Thesis, float]:
+        s, i = aligned(series, index)
+        ms = metrics_for(s, i, source)
+        prior = baseline_prob(ms)
+        if self.model is not None and self.model.trusted:
+            ml = self.model.predict(s, i)
+            if ml is not None:
+                prior = ml
+        th = Judge(self.ledger).decide(ticker, prior, run_debate(ticker, self.facts_for(ticker), ms))
+        vol = next((m.value for m in ms if m.name == "annual_vol"), 0.3)
+        return th, vol
+
+    def analyze(self, prices: dict[str, pd.Series], index: pd.Series, source: str = "yfinance") -> Analysis:
         theses: dict[str, Thesis] = {}
         cands: list[Candidate] = []
-        judge = Judge(self.ledger)
         for t, series in prices.items():
-            ms = metrics_for(series, index)
-            prior = baseline_prob(ms)
-            facts = self._facts_for(t)
-            th = judge.decide(t, prior, run_debate(t, facts, ms))
+            th, vol = self.analyze_one(t, series, index, source)
             theses[t] = th
-            vol = next((m.value for m in ms if m.name == "annual_vol"), 0.3)
             cands.append(Candidate(ticker=t, probability=th.probability, vol=vol))
         portfolio = build_portfolio(cands, self.limits)
 
@@ -111,4 +124,5 @@ class Desk:
         ok, msg = self.ledger.verify_chain()
         return Analysis(theses=theses, portfolio=portfolio, held=list(self.held),
                         security_log=list(self.quarantine.security_log), changes=changes,
-                        ledger_ok=ok, ledger_msg=msg)
+                        ledger_ok=ok, ledger_msg=msg, data_source=source,
+                        model=(self.model.report | {"trusted": self.model.trusted}) if self.model else {})

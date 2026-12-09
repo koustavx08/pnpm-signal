@@ -1,7 +1,7 @@
 """Statistical baseline for the 4-week "beat the Nifty" probability.
 
 Deliberately simple and transparent: volatility-scaled excess momentum mapped to a
-probability bounded to [0.35, 0.65]. The Judge may only nudge this prior by a
+probability bounded to [0.45, 0.55] (unvalidated: see baseline_prob). The Judge may only nudge this prior by a
 bounded amount from verified evidence. A walk-forward backtest/calibration module
 validates the mapping (see backtest()).
 """
@@ -39,7 +39,9 @@ def baseline_prob(metrics: list[Metric]) -> float:
         return 0.5  # no data: the honest prior
     horizon_vol = m["annual_vol"] * np.sqrt(LOOKBACK / 252)
     z = m["excess_momentum_63d"] / horizon_vol
-    return float(0.5 + 0.15 * np.tanh(z))
+    # Amplitude kept small on purpose: a real-data backtest (5y, 14 NSE stocks) showed this heuristic does
+    # NOT beat a constant 0.5 forecaster (Brier 0.258 vs 0.250), so it only tilts the prior slightly.
+    return float(0.5 + 0.05 * np.tanh(z))
 
 
 def backtest(prices: pd.Series, index: pd.Series, step: int = 10) -> dict:

@@ -6,8 +6,11 @@ chain hash linking it to the previous entry. Tampering is detectable.
 from __future__ import annotations
 
 import hashlib
+import json
 import sqlite3
+from datetime import datetime, timezone
 
+from . import merkle
 from .models import Document, Tier
 
 GENESIS = "0" * 64
@@ -75,6 +78,40 @@ class Ledger:
 
     def all(self) -> list[Document]:
         return [self._row(r) for r in self.db.execute("SELECT * FROM docs ORDER BY seq")]
+
+    # --- blockchain-style anchoring -----------------------------------
+    def merkle_root(self) -> str:
+        return merkle.root([d.entry_hash for d in self.all()])
+
+    def proof(self, doc_id: str) -> dict | None:
+        docs = self.all()
+        for i, d in enumerate(docs):
+            if d.doc_id == doc_id:
+                return {
+                    "doc_id": doc_id, "entry_hash": d.entry_hash, "index": i,
+                    "path": merkle.proof([x.entry_hash for x in docs], i), "root": merkle.root([x.entry_hash for x in docs]),
+                }
+        return None
+
+    @staticmethod
+    def verify_proof(proof: dict, expected_root: str | None = None) -> bool:
+        return merkle.verify(proof["entry_hash"], proof["path"], expected_root or proof["root"])
+
+    def anchor(self) -> dict:
+        """Head record to publish externally (git tag, gist, or a chain transaction)."""
+        docs = self.all()
+        return {
+            "height": len(docs),
+            "head_hash": docs[-1].entry_hash if docs else GENESIS,
+            "merkle_root": self.merkle_root(),
+            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+
+    def export_anchor(self, path: str) -> dict:
+        a = self.anchor()
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(a) + "\n")
+        return a
 
     def verify_chain(self) -> tuple[bool, str]:
         """Recompute every hash. Returns (ok, message)."""

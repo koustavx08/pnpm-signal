@@ -11,7 +11,7 @@ UNIVERSE: dict[str, str] = {
     "Larsen & Toubro": "LT.NS",
     "ITC": "ITC.NS",
     "Hindustan Unilever": "HINDUNILVR.NS",
-    "Tata Motors": "TATAMOTORS.NS",
+    "Tata Motors": "TMPV.NS",  # Tata Motors Passenger Vehicles (post-demerger; TATAMOTORS.NS no longer resolves)
     "Sun Pharma": "SUNPHARMA.NS",
     "Adani Enterprises": "ADANIENT.NS",
     "DLF": "DLF.NS",
@@ -21,6 +21,6 @@ UNIVERSE: dict[str, str] = {
 SECTOR: dict[str, str] = {
     "RELIANCE.NS": "Energy", "HDFCBANK.NS": "Financials", "ICICIBANK.NS": "Financials",
     "SBIN.NS": "Financials", "INFY.NS": "IT", "TCS.NS": "IT", "BAJFINANCE.NS": "Financials",
-    "LT.NS": "Industrials", "ITC.NS": "FMCG", "HINDUNILVR.NS": "FMCG", "TATAMOTORS.NS": "Auto",
+    "LT.NS": "Industrials", "ITC.NS": "FMCG", "HINDUNILVR.NS": "FMCG", "TMPV.NS": "Auto",
     "SUNPHARMA.NS": "Pharma", "ADANIENT.NS": "Industrials", "DLF.NS": "Realty", "MARUTI.NS": "Auto",
 }

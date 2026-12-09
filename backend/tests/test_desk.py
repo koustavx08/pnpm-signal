@@ -22,7 +22,7 @@ INDEX = series(0.0004, 0.008, seed=1)
 def test_baseline_bounded_and_directional():
     strong = baseline_prob(metrics_for(series(0.003, seed=2), INDEX))
     weak = baseline_prob(metrics_for(series(-0.003, seed=3), INDEX))
-    assert 0.35 <= weak < 0.5 < strong <= 0.65
+    assert 0.45 <= weak < 0.5 < strong <= 0.55
 
 
 def test_no_data_means_honest_prior():
