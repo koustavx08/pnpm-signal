@@ -58,6 +58,21 @@ export default function Portfolio({ p }: { p: P }) {
           </li>
         ))}
       </ul>
+      {p.monte_carlo.var95 !== undefined && (
+        <>
+          <h3>A typical bad month</h3>
+          <p>
+            Across {p.monte_carlo.paths?.toLocaleString()} simulated 4-week outcomes, 19 in 20 lose less than{' '}
+            <strong>{pct(p.monte_carlo.var95, 1)}</strong> of the portfolio. In the worst 1 in 20, the average loss is{' '}
+            <strong>{pct(p.monte_carlo.cvar95 ?? 0, 1)}</strong>. The chance of losing more than {pct(p.monte_carlo.limit ?? 0.12)} is{' '}
+            <strong>{pct(p.monte_carlo.p_breach ?? 0, 2)}</strong>.
+          </p>
+          <p className="muted small">
+            Simulated by the {p.monte_carlo.engine === 'rust' ? 'Rust' : 'Python'} risk engine. A simple model with normal shocks, so real losses can
+            be larger.
+          </p>
+        </>
+      )}
       <p className="muted small">{p.disclaimer}</p>
     </div>
   )

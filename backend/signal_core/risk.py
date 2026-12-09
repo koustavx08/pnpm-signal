@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel
 
+from .mc import simulate
 from .universe import SECTOR
 
 
@@ -53,6 +54,7 @@ class PortfolioReport(BaseModel):
     checks: dict[str, bool]
     compliant: bool
     scaled_down_by: float  # 1.0 = untouched; <1 means de-risked to meet drawdown limit
+    monte_carlo: dict = {}  # simulated 4-week loss distribution (VaR, CVaR, breach probability)
     notes: list[str] = []
     disclaimer: str = "Paper portfolio for education only. Not investment advice. Past performance does not guarantee future results."
 
@@ -120,6 +122,7 @@ def build_portfolio(cands: list[Candidate], lim: Limits = Limits(), sector_of=No
     for k, v in w.items():
         exposure[sector_of(k)] = exposure.get(sector_of(k), 0) + v
     invested = sum(w.values())
+    mc = simulate(w, betas, {c.ticker: c.vol for c in cands}, sector_of, limit=lim.max_stress_loss) if w else {}
     checks = {
         "position_limit": all(v <= lim.max_position + 1e-9 for v in w.values()),
         "sector_limit": all(v <= lim.max_sector + 1e-9 for v in exposure.values()),
@@ -130,5 +133,5 @@ def build_portfolio(cands: list[Candidate], lim: Limits = Limits(), sector_of=No
         weights={k: round(v, 4) for k, v in w.items()}, cash=round(1 - invested, 4),
         sector_exposure={k: round(v, 4) for k, v in exposure.items()}, stress=stress,
         worst_case=round(worst, 4), checks=checks, compliant=all(checks.values()),
-        scaled_down_by=round(scale, 4), notes=notes,
+        scaled_down_by=round(scale, 4), monte_carlo=mc, notes=notes,
     )

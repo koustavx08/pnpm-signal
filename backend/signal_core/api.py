@@ -13,6 +13,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from .desk import Desk
+from . import native
 from .llm_agents import LLMExtractor, llm_agents
 from .llm_client import ChatClient, PromptGuard, load_dotenv
 from .market import INDEX_TICKER, PriceSource, SyntheticSource, YFinanceSource
@@ -78,6 +79,7 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
     def health():
         return {"ok": True, "data_source": src.name, "watching": watcher.running, "docs": len(desk.ledger.all()),
                 "llm": f"{llm.model} via {llm.base_url}" if llm else "offline rules (no API key set)",
+                "native": native.version(),
                 "llm_usage": llm.usage if llm else None,
                 "llm_fallbacks": getattr(desk.extractor, "fallbacks", 0)}
 

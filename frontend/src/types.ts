@@ -42,6 +42,7 @@ export type Portfolio = {
   checks: Record<string, boolean>
   compliant: boolean
   scaled_down_by: number
+  monte_carlo: { paths?: number; var95?: number; cvar95?: number; var99?: number; p_breach?: number; limit?: number; engine?: string }
   notes: string[]
   disclaimer: string
 }
@@ -92,4 +93,4 @@ export type Alert = {
   data_source: string
   disclaimer: string
 }
-export type Health = { ok: boolean; data_source: string; watching: boolean; docs: number }
+export type Health = { ok: boolean; data_source: string; watching: boolean; docs: number; native?: string | null; llm?: string }

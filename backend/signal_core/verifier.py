@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from difflib import SequenceMatcher
 from typing import Callable
 
 from .ledger import Ledger
@@ -58,8 +57,36 @@ def numbers(text: str) -> set[str]:
     return {n.replace(",", "").rstrip(".") for n in _NUM.findall(normalize(text))}
 
 
-def find_quote(doc_text: str, quote: str, fuzzy_threshold: float = 0.92):
-    """Return (start, end, match_type, score) in original-text offsets, or None."""
+def lev_bounded(a: str, b: str, k: int) -> int | None:
+    """Levenshtein distance if it is <= k, else None. Banded DP; mirrored exactly in the Rust core."""
+    n, m = len(a), len(b)
+    if abs(n - m) > k:
+        return None
+    inf = k + 1
+    prev = [j if j <= k else inf for j in range(m + 1)]
+    for i in range(1, n + 1):
+        cur = [inf] * (m + 1)
+        jlo = i - k if i > k else 0
+        jhi = min(i + k, m)
+        rowmin = inf
+        if jlo == 0:
+            cur[0] = min(i, inf)
+            rowmin = cur[0]
+        for j in range(max(jlo, 1), jhi + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            v = min(prev[j - 1] + cost, prev[j] + 1, cur[j - 1] + 1, inf)
+            cur[j] = v
+            if v < rowmin:
+                rowmin = v
+        if rowmin > k:
+            return None
+        prev = cur
+    d = prev[m]
+    return d if d <= k else None
+
+
+def _find_quote_py(doc_text: str, quote: str, fuzzy_threshold: float = 0.92):
+    """Pure-Python reference implementation. Return (start, end, match_type, score) or None."""
     t_norm, idx = normalize_with_map(doc_text)
     q = normalize(quote)
     if len(q) < 8:  # too short to be evidence
@@ -69,21 +96,26 @@ def find_quote(doc_text: str, quote: str, fuzzy_threshold: float = 0.92):
         return idx[pos], idx[pos + len(q) - 1] + 1, "exact", 1.0
     # bounded fuzzy: tolerate small edits (OCR, punctuation) but never reordering
     n = len(q)
+    k = int(n * (1 - fuzzy_threshold) + 1e-9)
     step = max(1, n // 8)
-    best = (0.0, -1)
+    best_d, best_s = k + 1, -1
     for s in range(0, max(1, len(t_norm) - n + 1), step):
-        w = t_norm[s : s + n]
-        sm = SequenceMatcher(None, w, q, autojunk=False)
-        if sm.real_quick_ratio() < fuzzy_threshold or sm.quick_ratio() < fuzzy_threshold:
-            continue
-        r = sm.ratio()
-        if r > best[0]:
-            best = (r, s)
-    if best[0] >= fuzzy_threshold:
-        s = best[1]
-        e = min(s + n, len(t_norm)) - 1
-        return idx[s], idx[e] + 1, "fuzzy", round(best[0], 3)
+        d = lev_bounded(t_norm[s : s + n], q, k)
+        if d is not None and d < best_d:
+            best_d, best_s = d, s
+    if best_s >= 0:
+        e = min(best_s + n, len(t_norm)) - 1
+        return idx[best_s], idx[e] + 1, "fuzzy", round(1 - best_d / n, 3)
     return None
+
+
+def find_quote(doc_text: str, quote: str, fuzzy_threshold: float = 0.92):
+    """Locate `quote` in `doc_text` (native Rust core when available, else Python)."""
+    from . import native
+
+    if native.available():
+        return native.find_quote(doc_text, quote, fuzzy_threshold)
+    return _find_quote_py(doc_text, quote, fuzzy_threshold)
 
 
 Entails = Callable[[str, str], bool]  # (claim_text, quote) -> supported?

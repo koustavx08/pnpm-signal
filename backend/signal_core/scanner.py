@@ -5,9 +5,11 @@ It strips hidden text, bidi tricks and instruction-like sentences, and flags hyp
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 
+from . import native
 from .models import Finding
 from .verifier import INVISIBLE
 
@@ -66,7 +68,8 @@ class ScanResult:
         return any(f.kind == "hype" for f in self.findings)
 
 
-def scan(raw: str) -> ScanResult:
+def _scan_py(raw: str) -> ScanResult:
+    """Pure-Python reference implementation."""
     findings: list[Finding] = []
     text = raw
 
@@ -101,3 +104,20 @@ def scan(raw: str) -> ScanResult:
     sanitized = " ".join(kept)
     risk = min(1.0, max((f.severity for f in findings), default=0.0) + 0.05 * max(0, len(findings) - 1))
     return ScanResult(sanitized=sanitized, findings=findings, risk=round(risk, 2))
+
+
+_PATTERNS_JSON = json.dumps({
+    "injection": INJECTION_PATTERNS, "hype": HYPE_PATTERNS,
+    "hidden_html": _HIDDEN_HTML.pattern, "html_comment": _HTML_COMMENT.pattern, "tags": _TAGS.pattern,
+})
+
+
+def scan(raw: str) -> ScanResult:
+    """Scan untrusted text (Rust core when available, identical Python fallback otherwise)."""
+    if native.available():
+        try:
+            r = native.scan(raw, _PATTERNS_JSON)
+            return ScanResult(sanitized=r["sanitized"], findings=[Finding(**f) for f in r["findings"]], risk=round(r["risk"], 2))
+        except RuntimeError:
+            pass  # e.g. a pattern the Rust regex engine rejects: fall back rather than fail open
+    return _scan_py(raw)

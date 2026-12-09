@@ -12,3 +12,7 @@ target/
 .cache/
 .api.log
 .vite.log
+rust/signal_native/target/
+*.dll
+*.so
+*.dylib
