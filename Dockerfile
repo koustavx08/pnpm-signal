@@ -1,5 +1,5 @@
 # Single-service image: React dashboard + FastAPI + Rust core.  docker build -t signal . && docker run -p 8000:8000 -e NVIDIA_API_KEY=... signal
-FROM node:20-slim AS web
+FROM node:25-slim AS web
 WORKDIR /web
 COPY frontend/package*.json ./
 RUN npm ci
