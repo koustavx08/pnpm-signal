@@ -15,12 +15,14 @@ export function GrainGlyph() {
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       c.width = w * dpr
       c.height = h * dpr
-      const g = c.getContext('2d')!
+      const g = c.getContext('2d')
+      if (!g) return
       g.scale(dpr, dpr)
       const off = document.createElement('canvas')
       off.width = w
       off.height = h
-      const o = off.getContext('2d', { willReadFrequently: true })!
+      const o = off.getContext('2d', { willReadFrequently: true })
+      if (!o) return
       const size = Math.min(h * 0.62, w * 0.75)
       o.font = `700 ${size}px "Martian Mono Variable", monospace`
       o.textBaseline = 'top'

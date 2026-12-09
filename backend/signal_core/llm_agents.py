@@ -27,7 +27,7 @@ _NAME_TO_TICKER = {**UNIVERSE, "Macro": "MACRO"}
 class LLMExtractor:
     """Quarantined extractor. Falls back to the offline extractor if the API fails."""
 
-    def __init__(self, client: ChatClient, fallback: MockExtractor | None = None):
+    def __init__(self, client: ChatClient, fallback: MockExtractor | None = None) -> None:
         self.client = client
         self.fallback = fallback or MockExtractor()
         self.last_error: str | None = None
@@ -74,7 +74,7 @@ _ROLE = {
 
 
 class LLMAgent:
-    def __init__(self, client: ChatClient, stance: Stance):
+    def __init__(self, client: ChatClient, stance: Stance) -> None:
         self.client, self.stance, self.name = client, stance, stance
         self.last_error: str | None = None
 
@@ -85,7 +85,18 @@ class LLMAgent:
             if (self.stance == "bull" and fact_sentiment(f) >= 0) or (self.stance != "bull" and fact_sentiment(f) <= 0)
         ]
 
-    def _parse(self, items, facts, metrics, allowed, *, round_: int, kind: str, scale: float, replies_to: str = "") -> list[Argument]:
+    def _parse(
+        self,
+        items: object,
+        facts: list[Fact],
+        metrics: list[Metric],
+        allowed: list[int],
+        *,
+        round_: int,
+        kind: str,
+        scale: float,
+        replies_to: str = "",
+    ) -> list[Argument]:
         sign = 1 if self.stance == "bull" else -1
         out: list[Argument] = []
         for a in items if isinstance(items, list) else []:
@@ -123,7 +134,7 @@ class LLMAgent:
                     weight=0.0 if k == "concession" else sign * strength * impact * scale,
                     round=round_,
                     kind=k,  # type: ignore[arg-type]
-                    replies_to=to or "",  # type: ignore[arg-type]
+                    replies_to=to or "",
                 )
             )
         return out
@@ -176,7 +187,7 @@ class LLMNarrator:
     """The Judge's voice. It explains the verdict in plain words but cannot change it: the probability is
     already fixed by code, and any narration containing a number we cannot trace is discarded."""
 
-    def __init__(self, client: ChatClient):
+    def __init__(self, client: ChatClient) -> None:
         self.client = client
 
     def write(self, ticker: str, p: float, direction: str, kept: list[Argument]) -> str | None:

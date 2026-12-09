@@ -22,7 +22,7 @@ def sha256(s: str) -> str:
 
 
 class Ledger:
-    def __init__(self, path: str = ":memory:"):
+    def __init__(self, path: str = ":memory:") -> None:
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.execute(
             """CREATE TABLE IF NOT EXISTS docs (
@@ -67,7 +67,7 @@ class Ledger:
         return self.get(doc_id)  # type: ignore[return-value]
 
     @staticmethod
-    def _row(r) -> Document:
+    def _row(r: sqlite3.Row | tuple) -> Document:
         return Document(
             doc_id=r[1],
             source=r[2],

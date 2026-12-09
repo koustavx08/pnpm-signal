@@ -13,14 +13,14 @@ from dataclasses import dataclass, field
 import pandas as pd
 from pydantic import BaseModel
 
-from .agents import Argument, Judge, Thesis, run_debate
+from .agents import Argument, Judge, Metric, Thesis, run_debate
 from .forecast import baseline_prob, metrics_for
 from .ledger import Ledger
 from .llm import Extractor
 from .market import aligned
 from .ml import MLBaseline
 from .models import Fact, Tier
-from .quarantine import IngestResult, Quarantine
+from .quarantine import Guard, IngestResult, Quarantine
 from .risk import Candidate, Limits, PortfolioReport, build_portfolio
 
 
@@ -52,11 +52,11 @@ class Desk:
     limits: Limits = field(default_factory=Limits)
     model: MLBaseline | None = None
     agents: list | None = None  # debate agents; None = deterministic offline agents
-    guard: object | None = None  # optional ML injection classifier (PromptGuard)
+    guard: Guard | None = None  # optional ML injection classifier (PromptGuard)
     narrator: object | None = None  # optional LLM voice for the Judge's reasoning
     workers: int = 8  # stocks debated in parallel when agents are LLM-backed
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.quarantine = Quarantine(self.ledger, self.extractor, self.guard)
         self.accepted: list[Fact] = []
         self.held: list[dict] = []
@@ -117,7 +117,7 @@ class Desk:
         return out
 
     # --- analysis -------------------------------------------------------
-    def _prepare(self, ticker: str, series: pd.Series, index: pd.Series, source: str):
+    def _prepare(self, ticker: str, series: pd.Series, index: pd.Series, source: str) -> tuple[list[Metric], float, list[Fact], str, float]:
         s, i = aligned(series, index)
         ms = metrics_for(s, i, source)
         prior = baseline_prob(ms)
@@ -135,11 +135,11 @@ class Desk:
         vol = next((m.value for m in ms if m.name == "annual_vol"), 0.3)
         return ms, prior, facts, key, vol
 
-    def _uses_ai(self, facts, deep: bool) -> bool:
+    def _uses_ai(self, facts: list[Fact], deep: bool) -> bool:
         # LLM agents only run when there is evidence to argue about and the caller asked for a deep debate
         return bool(self.agents and facts and deep)
 
-    def _debate(self, ticker: str, facts, ms, deep: bool = True) -> list[Argument]:
+    def _debate(self, ticker: str, facts: list[Fact], ms: list[Metric], deep: bool = True) -> list[Argument]:
         return run_debate(ticker, facts, ms, self.agents if self._uses_ai(facts, deep) else None)
 
     def _judge(self, ticker: str, prior: float, args: list[Argument], ai: bool = False) -> Thesis:

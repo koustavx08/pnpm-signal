@@ -11,6 +11,7 @@ Built for the PromptWaves hackathon (9–10 December 2026), problem statement *"
 
 ## Contents
 
+- [Chosen vertical](#chosen-vertical)
 - [Design principle](#design-principle)
 - [Architecture](#architecture)
 - [Requirements coverage](#requirements-coverage)
@@ -21,11 +22,20 @@ Built for the PromptWaves hackathon (9–10 December 2026), problem statement *"
 - [Code quality and security](#code-quality-and-security)
 - [Deployment](#deployment)
 - [Additional features](#additional-features)
+- [Assumptions](#assumptions)
 - [Results and limitations](#results-and-limitations)
 - [Data sources](#data-sources)
 - [Models and AI disclosure](#models-and-ai-disclosure)
 - [Repository layout](#repository-layout)
 - [Disclaimer](#disclaimer)
+
+## Chosen vertical
+
+**Finance: investment research for first-time retail investors in India** (problem statement *"Signal in the noise"*).
+
+- **Persona:** someone making their first stock decisions, who today relies on tips, social media and headlines and cannot tell a verified filing from a rumour.
+- **Their problem:** too much unverified noise, some of it deliberately planted, and no way to check where a claim came from.
+- **What the assistant decides from context:** which stocks to research (the user's selection or the watchlist), which incoming items to trust (source tier and corroboration), when to re-run the analysis (a new verified fact or an unusual price move), whether to spend an LLM debate on a stock (only when there is evidence to argue about), and how to explain the result (English or Hindi, plain words, with text-to-speech).
 
 ## Design principle
 
@@ -261,8 +271,8 @@ The suite covers the ledger and Merkle proofs, the citation verifier, the scanne
 
 ## Code quality and security
 
-- **Frontend:** `cd frontend && npm run check` runs Prettier, ESLint (React hooks and jsx-a11y rules), the type-check, the build and the Vitest suite, which includes axe accessibility checks of the landing page and every desk view. `npm run test:coverage` reports coverage; `npm run format` and `npm run lint:fix` apply fixes. Styles live in `frontend/src/styles/`, one file per feature.
-- **Backend:** `cd backend && pip install -r requirements-dev.txt && ruff check . && ruff format --check . && mypy && pytest -q --cov=signal_core --cov-fail-under=85`.
+- **Frontend:** `cd frontend && npm run check` runs Prettier, ESLint (typescript-eslint strict, React hooks and jsx-a11y rules), the type-check, the build and the Vitest suite, which includes axe accessibility checks of the landing page and every desk view. `npm run test:coverage` reports coverage; `npm run format` and `npm run lint:fix` apply fixes. Styles live in `frontend/src/styles/`, one file per feature.
+- **Backend:** `cd backend && pip install -r requirements-dev.txt && ruff check . && ruff format --check . && mypy && pytest -q --cov=signal_core --cov-fail-under=85`. mypy requires a type annotation on every function, and ruff enforces a cyclomatic complexity limit of 10 per function.
 - **CI:** `.github/workflows/ci.yml` runs all of the above plus `pip-audit` and `npm audit`; CodeQL and Dependabot are configured. See [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 - **HTTP hardening:** same-origin CORS by default, size caps on ingest and ticker lists, a per-client rate limit on endpoints that cost LLM calls, a strict Content-Security-Policy and other security headers, and a non-root container.
 - **Not covered:** there is no authentication. Anyone who can reach a public deployment can use the API (within the rate limit), so keep the NVIDIA key quota in mind.
@@ -295,6 +305,16 @@ Free hosting tiers sleep when idle, so open the URL once before a demo. The Dock
 - **Evidence ledger with Merkle proofs.** Every document is hash-chained and has an inclusion proof against a single root hash that can be published externally. This provides tamper evidence; it is not a public blockchain.
 - **Always-on price watch.** Compares each stock's move against its own typical daily range. On an unusual move it re-runs the research and writes an alert that cites verified evidence, or states that there is none. Alerts stream over Server-Sent Events.
 - **Rust performance.** Roughly 8–40× faster quote verification and about 5× faster Monte Carlo than the Python fallback on large inputs (`backend/scripts/bench_native.py`).
+
+## Assumptions
+
+- Users are retail investors in India researching NSE-listed stocks; the forecast horizon is 4 weeks, measured against the Nifty 50.
+- Delayed Yahoo Finance prices are accurate enough for research. They are not suitable for trading, and none is offered.
+- Exchange filings and regulator releases are the most trustworthy sources. A serious claim (fraud, default, regulatory action) needs one of those or two independent credible sources before it can affect a forecast.
+- A headline and its short summary carry enough information to extract a fact; full filings and PDFs are not parsed.
+- Portfolio limits of 10% per stock, 25% per sector, at least 10% cash and a 12% worst-case stress loss suit a first-time investor's paper portfolio.
+- The LLM provider may be slow, rate-limited or absent. Every LLM step therefore has a deterministic fallback, and the AI debate runs only for the stock the user opens.
+- Banks and NBFCs are treated as hurt by rate hikes, and Monte Carlo shocks are normal and independent (see the limitations below).
 
 ## Results and limitations
 

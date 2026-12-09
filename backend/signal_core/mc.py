@@ -8,12 +8,27 @@ Simple on purpose: it complements the named stress scenarios, it does not replac
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
+from numpy.typing import ArrayLike
 
 from . import native
 
 
-def _numpy_sim(w, beta, idio, sec, n_sec, market_vol, sector_vol, horizon, paths, seed, limit) -> dict:
+def _numpy_sim(
+    w: ArrayLike,
+    beta: ArrayLike,
+    idio: ArrayLike,
+    sec: ArrayLike,
+    n_sec: int,
+    market_vol: float,
+    sector_vol: float,
+    horizon: int,
+    paths: int,
+    seed: int,
+    limit: float,
+) -> dict:
     rng = np.random.default_rng(seed)
     hs = np.sqrt(horizon / 252.0)
     mv, sv = market_vol * hs, sector_vol * hs
@@ -48,7 +63,19 @@ def _numpy_sim(w, beta, idio, sec, n_sec, market_vol, sector_vol, horizon, paths
     }
 
 
-def drawdown_sim(w, beta, idio, sec, n_sec, market_vol, sector_vol, horizon, limit, paths=20_000, seed=7) -> dict:
+def drawdown_sim(
+    w: ArrayLike,
+    beta: ArrayLike,
+    idio: ArrayLike,
+    sec: ArrayLike,
+    n_sec: int,
+    market_vol: float,
+    sector_vol: float,
+    horizon: int,
+    limit: float,
+    paths: int = 20_000,
+    seed: int = 7,
+) -> dict:
     """Max drawdown over the window on simulated DAILY paths (peak-to-trough, not just the end-of-window loss)."""
     rng = np.random.default_rng(seed)
     w, beta, sec, iv = np.asarray(w), np.asarray(beta), np.asarray(sec), np.asarray(idio)
@@ -66,7 +93,7 @@ def simulate(
     weights: dict[str, float],
     betas: dict[str, float],
     vols: dict[str, float],
-    sector_of,
+    sector_of: Callable[[str], str],
     *,
     paths: int = 100_000,
     seed: int = 42,

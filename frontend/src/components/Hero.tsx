@@ -55,7 +55,7 @@ export default function Hero({ analysis, health, selected, onEnter }: Props) {
               </div>
               <div style={{ ['--i' as string]: 3 }}>
                 <dt>MODEL</dt>
-                <dd>{health?.llm_last_model ? health.llm_last_model.split('/').pop()!.toUpperCase() : 'OFFLINE RULES'}</dd>
+                <dd>{health?.llm_last_model ? (health.llm_last_model.split('/').pop() ?? '').toUpperCase() : 'OFFLINE RULES'}</dd>
               </div>
               <div style={{ ['--i' as string]: 4 }}>
                 <dt>LIMITS</dt>

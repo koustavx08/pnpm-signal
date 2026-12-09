@@ -11,12 +11,20 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from .ledger import Ledger
 from .llm import Extractor, MockExtractor
 from .models import Claim, Document, Fact, Finding, Tier
-from .scanner import scan
+from .scanner import ScanResult, scan
 from .verifier import verify_claim
+
+
+class Guard(Protocol):
+    """Optional ML injection classifier: probability that `text` is an injection, or None if unavailable."""
+
+    def score(self, text: str) -> float | None: ...
+
 
 HIGH_IMPACT = {"fraud", "default", "regulatory_action"}
 
@@ -37,7 +45,7 @@ class IngestResult:
 
 
 class Quarantine:
-    def __init__(self, ledger: Ledger, extractor: Extractor | None = None, guard=None):
+    def __init__(self, ledger: Ledger, extractor: Extractor | None = None, guard: Guard | None = None) -> None:
         self.ledger = ledger
         self.extractor = extractor or MockExtractor()
         self.guard = guard  # optional ML injection classifier with .score(text) -> float | None
@@ -78,14 +86,17 @@ class Quarantine:
             return None
         return f"weak source ({doc.source}, tier {t}{', tainted' if doc.tainted else ''}) without corroboration"
 
-    def _apply_guard(self, res):
+    def _apply_guard(self, res: ScanResult) -> ScanResult:
         """Second pass: ask the ML classifier about what the regex scanner let through."""
-        s = self.guard.score(res.sanitized)
+        guard = self.guard
+        if guard is None:
+            return res
+        s = guard.score(res.sanitized)
         if s is None or s < 0.8:
             return res
         kept, removed = [], 0
         for sent in re.split(r"(?<=[.!?])\s+", res.sanitized)[:20]:
-            ss = self.guard.score(sent) if sent.strip() else 0.0
+            ss = guard.score(sent) if sent.strip() else 0.0
             if ss is not None and ss >= 0.5:
                 removed += 1
                 res.findings.append(

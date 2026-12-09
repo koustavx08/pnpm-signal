@@ -54,7 +54,7 @@ class PriceWatcher:
         cooldown_s: float = 1800.0,
         escalate_z: float = 1.0,
         interval_s: float = 60.0,
-    ):
+    ) -> None:
         self.source, self.desk, self.tickers = source, desk, tickers
         self.z_threshold, self.min_move, self.cooldown_s = z_threshold, min_move, cooldown_s
         self.escalate_z, self.interval_s = escalate_z, interval_s

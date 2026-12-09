@@ -30,7 +30,7 @@ class RateLimiter:
     """Sliding-window limiter shared by every thread/clone of a client. NVIDIA's free tier allows 14 requests/min,
     so callers block here instead of being rejected (a rejected call costs a request and falls back to a slower model)."""
 
-    def __init__(self, per_minute: float):
+    def __init__(self, per_minute: float) -> None:
         self.n, self.lock = max(1, int(per_minute)), threading.Lock()
         self.stamps: list[float] = []
 
@@ -73,7 +73,7 @@ class ChatClient:
         transport: httpx.BaseTransport | None = None,
         fallbacks: list[str] | None = None,
         rpm: float | None = None,
-    ):
+    ) -> None:
         # reasoning models (Kimi, GLM) take 20-50s per call, so the timeout is generous; fallbacks are tried in order
         self.model, self.base_url = model, base_url.rstrip("/")
         self.fallbacks = [m for m in (fallbacks or []) if m != model]
@@ -168,7 +168,7 @@ class PromptGuard:
     It reliably flags blunt attacks but can miss polite or indirect ones.
     """
 
-    def __init__(self, client: ChatClient, model: str | None = None):
+    def __init__(self, client: ChatClient, model: str | None = None) -> None:
         self.client = client
         self.model = model or os.getenv("LLM_GUARD_MODEL", "")
         self.errors = 0

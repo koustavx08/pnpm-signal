@@ -12,6 +12,10 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .verifier import QuoteHit
 
 _ROOT = Path(__file__).resolve().parents[2]
 _lib: ctypes.CDLL | None = None
@@ -68,7 +72,7 @@ def disable_for_tests(flag: bool) -> None:
         _lib, _tried = None, False
 
 
-def _call(fn: str, *args: bytes | float):
+def _call(fn: str, *args: bytes | float) -> Any:
     lib = _load()
     assert lib is not None
     ptr = getattr(lib, fn)(*args)
@@ -82,7 +86,7 @@ def version() -> str | None:
     return _call("sn_version") if available() else None
 
 
-def find_quote(doc: str, quote: str, threshold: float):
+def find_quote(doc: str, quote: str, threshold: float) -> QuoteHit | None:
     r = _call("sn_find_quote", doc.encode("utf-8"), quote.encode("utf-8"), threshold)
     if r is None:
         return None

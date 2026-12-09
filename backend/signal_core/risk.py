@@ -6,6 +6,7 @@ provably satisfy the limits come out. Paper trading only.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from pydantic import BaseModel
@@ -60,7 +61,19 @@ class PortfolioReport(BaseModel):
     disclaimer: str = "Paper portfolio for education only. Not investment advice. Past performance does not guarantee future results."
 
 
-def _cap_allocate(raw: dict[str, float], lim: Limits, sector_of) -> dict[str, float]:
+def _clip_sectors(w: dict[str, float], max_sector: float, sector_of: Callable[[str], str]) -> bool:
+    """Scale down every sector above its cap, in place. Returns True if any weight changed."""
+    by_sector: dict[str, float] = {}
+    for k, v in w.items():
+        by_sector[sector_of(k)] = by_sector.get(sector_of(k), 0) + v
+    over = {s: max_sector / tot for s, tot in by_sector.items() if tot > max_sector + 1e-12}
+    for k in w:
+        if sector_of(k) in over:
+            w[k] *= over[sector_of(k)]
+    return bool(over)
+
+
+def _cap_allocate(raw: dict[str, float], lim: Limits, sector_of: Callable[[str], str]) -> dict[str, float]:
     """Scale raw scores to the investable budget, then clip position and sector caps iteratively."""
     budget = 1.0 - lim.min_cash
     total = sum(raw.values())
@@ -73,22 +86,13 @@ def _cap_allocate(raw: dict[str, float], lim: Limits, sector_of) -> dict[str, fl
             if w[k] > lim.max_position + 1e-12:
                 w[k] = lim.max_position
                 changed = True
-        by_sector: dict[str, float] = {}
-        for k, v in w.items():
-            by_sector[sector_of(k)] = by_sector.get(sector_of(k), 0) + v
-        for s, tot in by_sector.items():
-            if tot > lim.max_sector + 1e-12:
-                f = lim.max_sector / tot
-                for k in w:
-                    if sector_of(k) == s:
-                        w[k] *= f
-                changed = True
+        changed = _clip_sectors(w, lim.max_sector, sector_of) or changed
         if not changed:
             break
     return {k: v for k, v in w.items() if v > 1e-6}  # excess stays in cash
 
 
-def stress_test(weights: dict[str, float], betas: dict[str, float], sector_of=None) -> list[StressResult]:
+def stress_test(weights: dict[str, float], betas: dict[str, float], sector_of: Callable[[str], str] | None = None) -> list[StressResult]:
     sector_of = sector_of or (lambda t: SECTOR.get(t, "Other"))
     out = []
     for name, sc in SCENARIOS.items():
@@ -97,7 +101,7 @@ def stress_test(weights: dict[str, float], betas: dict[str, float], sector_of=No
     return out
 
 
-def build_portfolio(cands: list[Candidate], lim: Limits = Limits(), sector_of=None) -> PortfolioReport:
+def build_portfolio(cands: list[Candidate], lim: Limits = Limits(), sector_of: Callable[[str], str] | None = None) -> PortfolioReport:
     sector_of = sector_of or (lambda t: SECTOR.get(t, "Other"))
     betas = {c.ticker: c.beta for c in cands}
     raw = {

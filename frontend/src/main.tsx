@@ -9,7 +9,10 @@ import './styles/index.css'
 
 document.documentElement.classList.add('js') // content is only hidden-until-revealed when scripts run
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')
+if (!root) throw new Error('Missing #root element in index.html')
+
+createRoot(root).render(
   <StrictMode>
     <App />
   </StrictMode>,

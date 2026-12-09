@@ -5,8 +5,10 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,17 +16,17 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import native, newsfeed
-from .desk import Desk
+from .desk import Analysis, Desk
 from .llm_agents import LLMExtractor, LLMNarrator, llm_agents
 from .llm_client import ChatClient, PromptGuard, load_dotenv
 from .market import PriceSource, SyntheticSource, YFinanceSource
-from .models import Tier
+from .models import Document, Tier
 from .schemas import AnalyzeBody, IngestBody
 from .security import RateLimit, SecurityHeaders
 from .service import Analyzer, NewsIngestor, ingest_payload
 from .shocks import SHOCKS
 from .universe import UNIVERSE
-from .watcher import PriceWatcher
+from .watcher import Alert, PriceWatcher
 
 BACKEND = Path(__file__).resolve().parents[1]
 WATCH8 = [
@@ -74,7 +76,7 @@ def _serve_dashboard(app: FastAPI) -> None:
     app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
-    def spa(path: str):
+    def spa(path: str) -> FileResponse:
         f = (dist / path).resolve()
         if path and f.is_file() and dist.resolve() in f.parents:
             return FileResponse(f)
@@ -94,10 +96,9 @@ def create_app(
     watcher = PriceWatcher(src, desk, tickers, interval_s=watch_interval)
     analyzer = Analyzer(desk, src, BACKEND / ".cache" / "forecast_log.jsonl")
     news = NewsIngestor(desk, tickers)
-    report_path = BACKEND / "forecast_report.json"
 
     @asynccontextmanager
-    async def lifespan(_app: FastAPI):
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         task = asyncio.create_task(watcher.run()) if watch else None
         if os.getenv("SIGNAL_PREWARM", "1" if llm else "0") == "1":  # debate the watchlist once so the first dashboard load is cached
             asyncio.get_running_loop().run_in_executor(None, analyzer.run_quietly, WATCH8)
@@ -111,7 +112,7 @@ def create_app(
     app.state.desk, app.state.watcher, app.state.source = desk, watcher, src
 
     @app.get("/api/health")
-    def health():
+    def health() -> dict[str, Any]:
         return {
             "ok": True,
             "data_source": src.name,
@@ -126,44 +127,59 @@ def create_app(
             "prewarmed": analyzer.prewarmed.is_set(),
         }
 
+    _research_routes(app, desk, analyzer, news, tickers, limited)
+    _ledger_routes(app, desk)
+    _alert_routes(app, watcher, limited)
+    _serve_dashboard(app)
+    return app
+
+
+def _research_routes(app: FastAPI, desk: Desk, analyzer: Analyzer, news: NewsIngestor, tickers: list[str], limited: list[Any]) -> None:
+    """Feed ingestion, shocks, news refresh and the analysis run."""
+    report_path = BACKEND / "forecast_report.json"
+
     @app.get("/api/universe")
-    def universe():
+    def universe() -> dict[str, str]:
         return UNIVERSE
 
     @app.post("/api/ingest", dependencies=limited)
-    def ingest(body: IngestBody):
+    def ingest(body: IngestBody) -> dict[str, Any]:
         res = desk.ingest(source=body.source, tier=_tier(body.tier, body.source), text=body.text, title=body.title, url=body.url)
         return ingest_payload(res)
 
     @app.post("/api/shock/{kind}", dependencies=limited)
-    def shock(kind: str):
+    def shock(kind: str) -> dict[str, Any]:
         if kind not in SHOCKS:
             raise HTTPException(404, f"unknown shock; choose from {sorted(SHOCKS)}")
         return ingest(IngestBody(**{**SHOCKS[kind], "tier": int(SHOCKS[kind]["tier"])}))
 
     @app.post("/api/news/refresh", dependencies=limited)
-    def news_refresh(max_items: int = 16, per_company: int = 3):
+    def news_refresh(max_items: int = 16, per_company: int = 3) -> dict[str, Any]:
         return news.refresh(max_items, per_company)
 
     @app.get("/api/forecast/scorecard")
-    def scorecard():
+    def scorecard() -> dict[str, Any]:
         """Walk-forward backtest of the forecast models plus a count of live forecasts logged for later scoring."""
         rep = json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
         return {"backtest": rep, "live_forecasts_logged": analyzer.logged_forecasts()}
 
     @app.post("/api/analyze", dependencies=limited)
-    def analyze(body: AnalyzeBody | None = None):
+    def analyze(body: AnalyzeBody | None = None) -> Analysis:
         return analyzer.run(body.tickers if body and body.tickers else tickers, body.deep if body else None)
 
+
+def _ledger_routes(app: FastAPI, desk: Desk) -> None:
+    """Read-only access to the evidence ledger, its Merkle proofs and the export for `signal_verify`."""
+
     @app.get("/api/doc/{doc_id}")
-    def doc(doc_id: str):
+    def doc(doc_id: str) -> Document:
         d = desk.ledger.get(doc_id)
         if not d:
             raise HTTPException(404, "no such document")
         return d
 
     @app.get("/api/ledger")
-    def ledger():
+    def ledger() -> list[dict[str, Any]]:
         return [
             {
                 "doc_id": d.doc_id,
@@ -178,35 +194,39 @@ def create_app(
         ]
 
     @app.get("/api/ledger/export")
-    def ledger_export():
+    def ledger_export() -> dict[str, Any]:
         """Full ledger plus its anchor, for independent verification: `signal_verify chain ledger.json`."""
         return {"docs": [d.model_dump(mode="json") for d in desk.ledger.all()], "anchor": desk.ledger.anchor()}
 
     @app.get("/api/ledger/verify")
-    def verify():
+    def verify() -> dict[str, Any]:
         ok, msg = desk.ledger.verify_chain()
         return {"ok": ok, "message": msg, "anchor": desk.ledger.anchor()}
 
     @app.get("/api/ledger/proof/{doc_id}")
-    def proof(doc_id: str):
+    def proof(doc_id: str) -> dict[str, Any]:
         p = desk.ledger.proof(doc_id)
         if not p:
             raise HTTPException(404, "no such document")
         return {**p, "valid": desk.ledger.verify_proof(p)}
 
+
+def _alert_routes(app: FastAPI, watcher: PriceWatcher, limited: list[Any]) -> None:
+    """Price-watch alerts, a manual tick and the Server-Sent Events stream."""
+
     @app.get("/api/alerts")
-    def alerts():
+    def alerts() -> list[Alert]:
         return list(watcher.alerts)
 
     @app.post("/api/watch/tick", dependencies=limited)
-    def tick():
+    def tick() -> list[Alert]:
         return watcher.tick()
 
     @app.get("/api/alerts/stream")
-    async def stream():
+    async def stream() -> StreamingResponse:
         q = watcher.subscribe()
 
-        async def events():
+        async def events() -> AsyncIterator[str]:
             try:
                 yield "retry: 3000\n\n"
                 while True:
@@ -219,9 +239,6 @@ def create_app(
                 watcher.unsubscribe(q)
 
         return StreamingResponse(events(), media_type="text/event-stream")
-
-    _serve_dashboard(app)
-    return app
 
 
 def _default_app() -> FastAPI:

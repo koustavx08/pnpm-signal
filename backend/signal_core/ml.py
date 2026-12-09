@@ -55,7 +55,7 @@ def build_dataset(panel: dict[str, pd.Series], index: pd.Series, stride: int = 5
 
 
 class MLBaseline:
-    def __init__(self, shrink: float = 0.5, C: float = 0.1):
+    def __init__(self, shrink: float = 0.5, C: float = 0.1) -> None:
         self.shrink = shrink
         self.pipe = Pipeline([("scale", StandardScaler()), ("lr", LogisticRegression(C=C, max_iter=1000))])
         self.report: dict = {"n_train": 0}

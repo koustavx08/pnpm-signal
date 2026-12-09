@@ -11,9 +11,12 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable
+from typing import Literal
 
 from .ledger import Ledger
 from .models import Claim, VerifiedClaim
+
+QuoteHit = tuple[int, int, Literal["exact", "fuzzy"], float]  # (start, end, match type, score)
 
 _QUOTES = {
     "‘": "'",
@@ -90,7 +93,7 @@ def lev_bounded(a: str, b: str, k: int) -> int | None:
     return d if d <= k else None
 
 
-def _find_quote_py(doc_text: str, quote: str, fuzzy_threshold: float = 0.92):
+def _find_quote_py(doc_text: str, quote: str, fuzzy_threshold: float = 0.92) -> QuoteHit | None:
     """Pure-Python reference implementation. Return (start, end, match_type, score) or None."""
     t_norm, idx = normalize_with_map(doc_text)
     q = normalize(quote)
@@ -114,7 +117,7 @@ def _find_quote_py(doc_text: str, quote: str, fuzzy_threshold: float = 0.92):
     return None
 
 
-def find_quote(doc_text: str, quote: str, fuzzy_threshold: float = 0.92):
+def find_quote(doc_text: str, quote: str, fuzzy_threshold: float = 0.92) -> QuoteHit | None:
     """Locate `quote` in `doc_text` (native Rust core when available, else Python)."""
     from . import native
 
@@ -160,7 +163,7 @@ def verify_claim(claim: Claim, ledger: Ledger, entails: Entails | None = None) -
     return VerifiedClaim(claim=claim, status="verified", ok=True, start=start, end=end, match=kind, score=score)
 
 
-def verify_all(claims: list[Claim], ledger: Ledger, entails: Entails | None = None):
+def verify_all(claims: list[Claim], ledger: Ledger, entails: Entails | None = None) -> tuple[list[VerifiedClaim], float]:
     results = [verify_claim(c, ledger, entails) for c in claims]
     ok = [r for r in results if r.ok]
     accuracy = len(ok) / len(results) if results else 1.0

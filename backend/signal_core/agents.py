@@ -86,7 +86,7 @@ def _arg_from_fact(agent: str, stance: Stance, f: Fact, sentiment: float) -> Arg
 class BullAgent:
     name = "bull"
 
-    def argue(self, ticker, facts, metrics):
+    def argue(self, ticker: str, facts: list[Fact], metrics: list[Metric]) -> list[Argument]:
         out = [_arg_from_fact(self.name, "bull", f, s) for f in facts if (s := fact_sentiment(f)) > 0]
         mom = next((m for m in metrics if m.name == "excess_momentum_63d"), None)
         if mom and mom.value > 0:
@@ -101,7 +101,7 @@ class BullAgent:
             )
         return out
 
-    def rebut(self, ticker, facts, metrics, opening):
+    def rebut(self, ticker: str, facts: list[Fact], metrics: list[Metric], opening: list[Argument]) -> list[Argument]:
         bear = _opp(opening, "bear")
         mine = [a for a in opening if a.stance == "bull" and a.claims]
         if bear and not mine:
@@ -124,7 +124,7 @@ class BullAgent:
 class BearAgent:
     name = "bear"
 
-    def argue(self, ticker, facts, metrics):
+    def argue(self, ticker: str, facts: list[Fact], metrics: list[Metric]) -> list[Argument]:
         out = [_arg_from_fact(self.name, "bear", f, s) for f in facts if (s := fact_sentiment(f)) < 0]
         mom = next((m for m in metrics if m.name == "excess_momentum_63d"), None)
         if mom and mom.value < 0:
@@ -139,7 +139,7 @@ class BearAgent:
             )
         return out
 
-    def rebut(self, ticker, facts, metrics, opening):
+    def rebut(self, ticker: str, facts: list[Fact], metrics: list[Metric], opening: list[Argument]) -> list[Argument]:
         bull = _opp(opening, "bull")
         mine = [a for a in opening if a.stance == "bear" and a.claims]
         if bull and not mine:
@@ -176,7 +176,7 @@ class RiskAgent:
 
     name = "risk"
 
-    def argue(self, ticker, facts, metrics):
+    def argue(self, ticker: str, facts: list[Fact], metrics: list[Metric]) -> list[Argument]:
         vol = next((m for m in metrics if m.name == "annual_vol"), None)
         out: list[Argument] = []
         if vol and vol.value > 0.35:
@@ -200,7 +200,7 @@ class RiskAgent:
             )
         return out
 
-    def rebut(self, ticker, facts, metrics, opening):
+    def rebut(self, ticker: str, facts: list[Fact], metrics: list[Metric], opening: list[Argument]) -> list[Argument]:
         if _opp(opening, "bull") and _opp(opening, "bear"):
             return [
                 Argument(
@@ -285,7 +285,7 @@ class Judge:
             rounds=max((a.round for a in kept), default=1),
         )
 
-    def _reason(self, ticker, p, direction, kept) -> str:
+    def _reason(self, ticker: str, p: float, direction: str, kept: list[Argument]) -> str:
         if self.narrator is not None:
             try:
                 txt = self.narrator.write(ticker, round(p, 3), direction, kept)

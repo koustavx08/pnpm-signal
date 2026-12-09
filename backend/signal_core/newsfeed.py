@@ -14,6 +14,7 @@ import html
 import json
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -181,7 +182,7 @@ def fetch_all(tickers: list[str], per_company: int = 4) -> tuple[list[NewsItem],
     return [], "none"
 
 
-def _safe(f, *a):
+def _safe(f: Callable[..., list[NewsItem]], *a: object) -> list[NewsItem]:
     try:
         return f(*a)
     except Exception:

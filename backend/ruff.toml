@@ -3,7 +3,7 @@ target-version = "py311"
 extend-exclude = [".cache"]
 
 [lint]
-select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "C4", "PIE", "RET", "PERF"]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "C4", "PIE", "RET", "PERF", "C90"]
 ignore = [
   "S101",   # assert in tests
   "S311",   # random is used for seeded simulation, not security
@@ -16,3 +16,6 @@ ignore = [
 [lint.per-file-ignores]
 "tests/*" = ["S", "B011"]
 "scripts/*" = ["S"]
+
+[lint.mccabe]
+max-complexity = 10

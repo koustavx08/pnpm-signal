@@ -45,7 +45,7 @@ def aligned(a: pd.Series, b: pd.Series) -> tuple[pd.Series, pd.Series]:
 class YFinanceSource:
     name = "yfinance"
 
-    def __init__(self, period: str = "2y", ttl: float = 3600.0):
+    def __init__(self, period: str = "2y", ttl: float = 3600.0) -> None:
         self.period, self.ttl = period, ttl
         self._cache: dict[str, tuple[float, pd.Series]] = {}
 
@@ -88,7 +88,7 @@ class SyntheticSource:
 
     name = "synthetic-demo"
 
-    def __init__(self, n: int = 400):
+    def __init__(self, n: int = 400) -> None:
         self.n = n
         self.shock: dict[str, float] = {}  # ticker -> intraday move to simulate
 

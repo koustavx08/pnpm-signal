@@ -39,3 +39,7 @@ graphify-out/
 Thumbs.db
 .idea/
 .vscode/
+
+# Test coverage reports
+coverage/
+.coverage

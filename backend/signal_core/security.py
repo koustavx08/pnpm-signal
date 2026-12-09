@@ -6,6 +6,7 @@ import time
 from collections import deque
 
 from fastapi import HTTPException, Request
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
@@ -22,15 +23,15 @@ SECURITY_HEADERS = [
 class SecurityHeaders:
     """Pure ASGI middleware (does not buffer the SSE stream). CSP is skipped for the interactive API docs, which load a CDN script."""
 
-    def __init__(self, app):
+    def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
-    async def __call__(self, scope, receive, send):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         docs = scope["path"].startswith(("/docs", "/redoc"))
 
-        async def send_with_headers(message):
+        async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 message["headers"] = [*message.get("headers", []), *SECURITY_HEADERS]
                 if not docs:
@@ -44,7 +45,7 @@ class SecurityHeaders:
 class RateLimit:
     """Per-client sliding window for the endpoints that cost LLM calls or market-data fetches (SIGNAL_RATE_LIMIT per minute, 0 = off)."""
 
-    def __init__(self, per_minute: int):
+    def __init__(self, per_minute: int) -> None:
         self.per_minute = per_minute
         self.hits: dict[str, deque[float]] = {}
 

@@ -8,16 +8,19 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pandas as pd
 from fastapi import HTTPException
 
 from . import newsfeed
-from .desk import Desk
+from .desk import Analysis, Desk
 from .market import INDEX_TICKER, PriceSource, SyntheticSource
 from .models import Tier
+from .newsfeed import NewsItem
+from .quarantine import IngestResult
 from .universe import find_entities
 
 
-def ingest_payload(res) -> dict:
+def ingest_payload(res: IngestResult) -> dict:
     """The JSON the dashboard shows for one ingested document."""
     held, dropped = res.held, res.dropped
     outside = {f.entity for f in [*res.accepted, *[h.fact for h in held]] if f.ticker.startswith("OTHER:")}
@@ -36,12 +39,12 @@ def ingest_payload(res) -> dict:
 class Analyzer:
     """Fetches prices (falling back to a labelled synthetic source), runs the desk, and logs forecasts for later scoring."""
 
-    def __init__(self, desk: Desk, source: PriceSource, log_path: Path):
+    def __init__(self, desk: Desk, source: PriceSource, log_path: Path) -> None:
         self.desk, self.source, self.log_path = desk, source, log_path
         self.prewarmed = threading.Event()
         self._lock = threading.Lock()  # prewarm and a dashboard click must not debate the same stocks twice
 
-    def run(self, chosen: list[str], deep: list[str] | None = None):
+    def run(self, chosen: list[str], deep: list[str] | None = None) -> Analysis:
         used, index, prices = self._fetch(chosen)
         with self._lock:
             res = self.desk.analyze(prices, index, used.name, set(deep) if deep is not None else None)
@@ -55,7 +58,7 @@ class Analyzer:
         except Exception:
             return  # prewarm is best effort; a real request will surface the error
 
-    def _fetch(self, chosen: list[str]):
+    def _fetch(self, chosen: list[str]) -> tuple[PriceSource, pd.Series, dict[str, pd.Series]]:
         try:
             return self.source, self.source.history(INDEX_TICKER), {t: self.source.history(t) for t in chosen}
         except Exception as e:
@@ -64,7 +67,7 @@ class Analyzer:
         used = SyntheticSource()  # labelled "synthetic-demo": the UI shows a Demo data badge, never passes as real
         return used, used.history(INDEX_TICKER), {t: used.history(t) for t in chosen}
 
-    def _log(self, res, prices, index) -> None:
+    def _log(self, res: Analysis, prices: dict[str, pd.Series], index: pd.Series) -> None:
         """Append-only log so live forecasts can be scored against what actually happened."""
         try:
             self.log_path.parent.mkdir(exist_ok=True)
@@ -86,7 +89,7 @@ class Analyzer:
 class NewsIngestor:
     """Pulls real headlines/filings and runs each through the same quarantine as a manual item."""
 
-    def __init__(self, desk: Desk, tickers: list[str]):
+    def __init__(self, desk: Desk, tickers: list[str]) -> None:
         self.desk, self.tickers = desk, tickers
         self._seen: set[str] = set()
 
@@ -108,7 +111,7 @@ class NewsIngestor:
         return {"mode": mode, "fetched": len(items), "new": len(fresh), "ingested": len(shown), **totals, "items": shown}
 
 
-def _news_row(it, res) -> dict:
+def _news_row(it: NewsItem, res: IngestResult) -> dict:
     return {
         "title": it.title,
         "source": it.source,
