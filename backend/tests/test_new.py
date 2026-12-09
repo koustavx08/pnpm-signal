@@ -164,3 +164,18 @@ def test_api_watch_tick_returns_alerts():
     alerts = c.post("/api/watch/tick").json()
     assert any(a["ticker"] == "INFY.NS" for a in alerts)
     assert c.get("/api/alerts").json()
+
+
+def test_watcher_ignores_nan_quotes():
+    import math
+    from signal_core.watcher import PriceWatcher
+    from signal_core.desk import Desk
+    from signal_core.market import SyntheticSource, Quote
+
+    class NaNSource(SyntheticSource):
+        def quote(self, t):
+            q = super().quote(t)
+            return q.__class__(**{**q.__dict__, "price": float("nan"), "move": float("nan")}) if hasattr(q, "__dict__") else q
+
+    w = PriceWatcher(NaNSource(), Desk(), ["TCS.NS"])
+    assert w.tick() == [] or all(math.isfinite(a.move) for a in w.tick())

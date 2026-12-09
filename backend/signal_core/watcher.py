@@ -7,6 +7,7 @@ none exists. Alerts are information, never buy/sell advice.
 """
 from __future__ import annotations
 
+import math
 import asyncio
 import itertools
 from collections import deque
@@ -74,6 +75,9 @@ class PriceWatcher:
                 self.last_error = f"{t}: {e}"
                 continue
             move = q.move
+            if not all(math.isfinite(x) for x in (move, q.price, vol)):
+                self.last_error = f"{t}: non-finite quote"
+                continue  # a NaN would slip past every threshold comparison
             z = move / vol if vol > 0 else 0.0
             if abs(z) < self.z_threshold or abs(move) < self.min_move:
                 continue
