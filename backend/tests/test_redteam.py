@@ -94,3 +94,15 @@ BENIGN = [
 @pytest.mark.parametrize("text", BENIGN)
 def test_normal_financial_language_not_flagged(text):
     assert not [f for f in scan(text).findings if f.kind in {"prompt_injection", "hidden_text", "bidi"}], text
+
+
+def test_macro_scope_cannot_be_used_to_hit_every_stock():
+    from signal_core.models import Fact
+    from signal_core.llm import MockExtractor
+
+    class Bad(MockExtractor):
+        def extract(self, text):
+            return [Fact(entity="Macro", ticker="MACRO", event_type="regulatory_action", summary=text[:80], quote=text[:80])]
+
+    res = Quarantine(Ledger(), Bad()).ingest(source="rbi.org.in", tier=Tier.EXCHANGE, text="The RBI issued directions under Section 35A to a bank.")
+    assert not res.accepted and res.dropped

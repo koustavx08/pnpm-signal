@@ -17,6 +17,7 @@ from . import native
 from .llm_agents import LLMExtractor, llm_agents
 from .llm_client import ChatClient, PromptGuard, load_dotenv
 from .market import INDEX_TICKER, PriceSource, SyntheticSource, YFinanceSource
+from . import newsfeed
 from .models import Tier
 from .universe import UNIVERSE
 from .watcher import PriceWatcher
@@ -98,6 +99,29 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
             "held": [{"fact": h.fact.model_dump(), "reason": h.reason} for h in res.held],
             "dropped": [{"fact": h.fact.model_dump(), "reason": h.reason} for h in res.dropped],
         }
+
+    seen_news: set[str] = set()
+
+    @app.post("/api/news/refresh")
+    def news_refresh(max_items: int = 12, per_company: int = 3):
+        """Fetch real headlines/filings (RSS), run each through the same quarantine as a manual item."""
+        items, mode = newsfeed.fetch_all(tickers, per_company)
+        fresh = [i for i in items if i.uid not in seen_news]
+        fresh.sort(key=lambda i: i.tier)  # official and major sources first
+        done, summary = 0, {"accepted": 0, "held": 0, "dropped": 0, "attacks_caught": 0}
+        shown = []
+        for it in fresh[:max_items]:
+            seen_news.add(it.uid)
+            res = desk.ingest(source=it.source, tier=Tier(it.tier), text=it.text, title=it.title, url=it.url)
+            done += 1
+            summary["accepted"] += len(res.accepted)
+            summary["held"] += len(res.held)
+            summary["dropped"] += len(res.dropped)
+            summary["attacks_caught"] += int(res.doc.tainted)
+            shown.append({"title": it.title, "source": it.source, "tier": it.tier, "facts_accepted": len(res.accepted),
+                          "facts_held": len(res.held), "tainted": res.doc.tainted,
+                          "facts": [{"entity": f.entity, "event": f.event_type, "quote": f.quote[:120]} for f in res.accepted]})
+        return {"mode": mode, "fetched": len(items), "new": len(fresh), "ingested": done, **summary, "items": shown}
 
     @app.post("/api/shock/{kind}")
     def shock(kind: str):

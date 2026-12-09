@@ -94,3 +94,14 @@ export type Alert = {
   disclaimer: string
 }
 export type Health = { ok: boolean; data_source: string; watching: boolean; docs: number; native?: string | null; llm?: string }
+
+export type NewsRefresh = {
+  mode: 'live' | 'cache' | 'none'
+  fetched: number
+  new: number
+  ingested: number
+  accepted: number
+  held: number
+  dropped: number
+  attacks_caught: number
+}

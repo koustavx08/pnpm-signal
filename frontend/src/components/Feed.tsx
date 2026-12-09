@@ -16,6 +16,7 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
   const [text, setText] = useState('')
   const [err, setErr] = useState('')
   const [sending, setSending] = useState(false)
+  const [newsMsg, setNewsMsg] = useState('')
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -24,6 +25,25 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
     try {
       onIngested(await api.ingest({ source: source.trim() || 'unknown', tier, text }))
       setText('')
+    } catch (x) {
+      setErr((x as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function refreshNews() {
+    setErr('')
+    setNewsMsg('')
+    setSending(true)
+    try {
+      const r = await api.refreshNews()
+      setNewsMsg(
+        r.mode === 'none'
+          ? 'Could not reach any news source, and there is no saved copy yet.'
+          : `${r.mode === 'cache' ? 'Offline: using the last saved news. ' : ''}Read ${r.ingested} new items: ${r.accepted} facts accepted, ${r.held} held for corroboration, ${r.attacks_caught} attacks caught.`,
+      )
+      onRerun()
     } catch (x) {
       setErr((x as Error).message)
     } finally {
@@ -46,6 +66,10 @@ export default function Feed({ busy, onIngested, onRerun, last }: Props) {
   return (
     <section className="feed" aria-label="News feed">
       <h2>Add to the feed</h2>
+      <button type="button" className="secondary" disabled={sending || busy} onClick={refreshNews}>
+        {sending ? 'Fetching…' : 'Fetch latest news and filings'}
+      </button>
+      {newsMsg && <p className="muted small" role="status">{newsMsg}</p>}
       <form onSubmit={submit} className="stack">
         <label>
           Source

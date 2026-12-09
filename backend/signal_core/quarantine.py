@@ -126,6 +126,10 @@ class Quarantine:
             if not v.ok:
                 out.dropped.append(HeldFact(fact, f"extractor output failed verification: {v.status}"))
                 continue
+            if fact.ticker == "MACRO" and fact.event_type not in {"rate_hike", "rate_cut"}:
+                # a macro-wide fact moves every stock, so only rate events may be macro; anything else needs a named company
+                out.dropped.append(HeldFact(fact, "macro scope is limited to rate events; name the affected company"))
+                continue
             if res.hype and eff_tier >= Tier.SOCIAL:
                 out.held.append(HeldFact(fact, "coordinated-hype language from a low-trust source"))
                 continue
