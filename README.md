@@ -9,8 +9,27 @@ Built for the PromptWaves hackathon (9–10 December 2026), problem statement *"
 > [!IMPORTANT]
 > **Education and research only. Not investment advice.** Paper trading only: no real money, no real trades, no brokerage connection. Forecasts are probabilities, never promises.
 
+## Demo
+
+[![Signal demo: click to watch the full walkthrough on YouTube](docs/media/demo.webp)](https://youtu.be/eapXcQzd_2E)
+
+**[▶ Watch the full walkthrough on YouTube (1:43)](https://youtu.be/eapXcQzd_2E)**. The preview above plays at 3× speed. The video shows the app running locally on live NSE prices with the NVIDIA NIM model: the forecast, a real RBI rate hike being accepted and cited, a fraud rumour being held, a poisoned document being caught, the Hindi explainer, the paper portfolio and the evidence ledger.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Research: forecast with uncertainty range, AI debate and 5 of 5 claims verified](docs/media/research.jpg) | ![Kept out: an unverified fraud rumour held, and a prompt injection caught](docs/media/kept-out.jpg) |
+| **Research.** The forecast, what moved it, and every claim checked against its source. | **Kept out.** Unverified claims are held with the reason; attacks are stripped and logged. |
+| ![Portfolio: holdings within limits, stress scenarios](docs/media/portfolio.jpg) | ![Ledger: hash chain intact, Merkle root and documents](docs/media/ledger.jpg) |
+| **Portfolio.** A paper portfolio under hard limits, with stress tests and Monte Carlo. | **Ledger.** Every source in a hash chain with Merkle proofs. |
+| ![Landing page](docs/media/landing.jpg) | ![Price watch: unusual-move alerts](docs/media/price-watch.jpg) |
+| **Landing page.** The pipeline at a glance. | **Price watch.** Re-runs the research when a stock moves unusually. |
+
 ## Contents
 
+- [Demo](#demo)
+- [Screenshots](#screenshots)
 - [Design principle](#design-principle)
 - [Architecture](#architecture)
 - [Requirements coverage](#requirements-coverage)
@@ -350,6 +369,7 @@ backend/
   tests/              pytest suite
 rust/signal_native/   Rust crate (cdylib + signal_verify CLI)
 frontend/src/         React dashboard
+docs/media/           README demo preview and screenshots
 Dockerfile, render.yaml  Single-service deployment
 ```
 
