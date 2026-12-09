@@ -1,0 +1,137 @@
+/* Pipeline grid (static fallback for the walk) and the dotted scroll curtain. */
+
+.pipeline {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 4.5rem clamp(0.75rem, 3vw, 3rem) 4rem;
+}
+.pipe-title {
+  font-size: var(--step-2);
+  letter-spacing: -0.02em;
+  max-width: 40rem;
+  margin-bottom: 1.75rem;
+}
+.pipe-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--rule);
+  border-left: 1px solid var(--rule);
+}
+.pipe-grid li {
+  padding: 1.25rem 1.25rem 1.5rem;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 13.5rem;
+  transition:
+    opacity 0.6s var(--ease) calc(var(--i, 0) * 70ms),
+    translate 0.6s var(--ease) calc(var(--i, 0) * 70ms);
+}
+.pipe-n {
+  font: 700 1.5rem/1 var(--display);
+  color: var(--brand);
+  letter-spacing: -0.04em;
+}
+.pipe-grid h3 {
+  margin: 0.6rem 0 0;
+  font-size: var(--step-1);
+}
+.pipe-grid p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--step--1);
+  line-height: 1.7;
+}
+.pipe-who {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  font-size: var(--step--1);
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+.pipe-who.model {
+  color: var(--held);
+}
+.pipe-grid li.pipe-cta {
+  background: var(--brand);
+  color: #000;
+  justify-content: flex-end;
+}
+.pipe-cta p {
+  color: #000;
+  font: 700 clamp(1.1rem, 1.9vw, 1.75rem)/1.1 var(--display);
+  letter-spacing: -0.04em;
+}
+
+@media (max-width: 1180px) {
+  .pipe-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .pipe-grid {
+    grid-template-columns: 1fr;
+  }
+  .pipe-grid li {
+    min-height: 0;
+  }
+}
+.curtain {
+  position: relative;
+  height: 5.25rem;
+  max-width: 90rem;
+  margin: 0 auto;
+  overflow: hidden;
+}
+.curtain .half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  opacity: 0.6;
+  background-image: radial-gradient(circle, var(--ink) 0.9px, transparent 1.2px);
+  background-size: 7px 7px;
+  mask-image: linear-gradient(180deg, transparent, #000 35%, #000 65%, transparent);
+}
+.curtain .l {
+  left: 0;
+}
+.curtain .r {
+  right: 0;
+}
+@keyframes part-left {
+  to {
+    translate: -100% 0;
+  }
+}
+@keyframes part-right {
+  to {
+    translate: 100% 0;
+  }
+}
+@supports (animation-timeline: view()) {
+  .curtain .l {
+    animation: part-left linear both;
+    animation-timeline: view();
+    animation-range: entry 10% cover 55%;
+  }
+  .curtain .r {
+    animation: part-right linear both;
+    animation-timeline: view();
+    animation-range: entry 10% cover 55%;
+  }
+}
+.js .pipe-grid.reveal:not(.in) li {
+  opacity: 0;
+  translate: 0 14px;
+}
+@media (min-width: 1000px) and (prefers-reduced-motion: no-preference) {
+  .pipeline {
+    display: none;
+  }
+}

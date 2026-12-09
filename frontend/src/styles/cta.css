@@ -1,0 +1,52 @@
+/* Closing call to action. */
+
+.cta-end {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 4rem clamp(0.75rem, 3vw, 3rem) 3rem;
+  border-top: 1px solid var(--rule);
+}
+.cta-label {
+  margin: 0 0 1.5rem;
+  font-size: var(--step--1);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.cta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+.cta-row h2 {
+  margin: 0;
+  font: 500 clamp(1.9rem, 5vw, 4.6rem)/1.08 var(--display);
+  letter-spacing: -0.04em;
+  white-space: pre-line;
+  text-transform: uppercase;
+}
+.cta-side {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+  font-size: var(--step--1);
+  letter-spacing: 0.06em;
+}
+.cta-side p {
+  margin: 0;
+}
+.cta-cap {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 2.5rem 0 0;
+  font-size: var(--step--1);
+  letter-spacing: 0.05em;
+  color: var(--dim);
+}
+@media (max-width: 760px) {
+  .cta-row {
+    align-items: flex-start;
+  }
+}

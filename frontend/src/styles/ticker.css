@@ -1,0 +1,80 @@
+/* The orange live-pipeline strip. */
+
+.strip {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  height: 3.4rem;
+  padding: 0 1.5rem;
+  background: var(--brand);
+  color: #000;
+  border-block: 1px solid #000;
+  animation: m-across 0.8s var(--ease) 0.8s both;
+}
+.strip b {
+  font: 700 1.6rem/1 var(--display);
+  letter-spacing: -0.04em;
+}
+.strip-label {
+  font-size: var(--step--1);
+  letter-spacing: 0.06em;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.strip-run {
+  flex: 1;
+  overflow: hidden;
+  mask: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+.strip-track {
+  display: flex;
+  width: max-content;
+  animation: run 55s linear infinite;
+}
+.strip-track:hover {
+  animation-play-state: paused;
+}
+.strip-track em {
+  font-style: normal;
+  font-size: var(--step--1);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  margin-right: 2.5rem;
+}
+.strip-track em::after {
+  content: '';
+  display: inline-block;
+  width: 1.75rem;
+  height: 1px;
+  margin-left: 1.25rem;
+  vertical-align: middle;
+  background: #000;
+}
+.strip-track > span {
+  display: flex;
+}
+@keyframes run {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 760px) {
+  .strip-label {
+    display: none;
+  }
+}
+.strip b.pulse {
+  animation: pulse 0.7s var(--ease) both;
+}
+@keyframes pulse {
+  from {
+    background: #000;
+    color: var(--brand);
+  }
+  to {
+    background: transparent;
+    color: #000;
+  }
+}

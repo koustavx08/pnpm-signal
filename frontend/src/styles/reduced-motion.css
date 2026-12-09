@@ -1,0 +1,25 @@
+/* Reduced motion: everything the page stops doing when the visitor asks for less movement. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .strip-run {
+    overflow-x: auto;
+  }
+  .js .statement.reveal:not(.in) h2 span,
+  .js .pipe-grid.reveal:not(.in) li {
+    clip-path: none;
+    opacity: 1;
+    translate: none;
+  }
+  .walk {
+    display: none !important;
+  }
+  .pipeline {
+    display: block !important;
+  }
+}
