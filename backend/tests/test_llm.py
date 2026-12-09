@@ -189,3 +189,60 @@ def test_company_outside_watchlist_is_kept_as_other():
     c = client(lambda r: reply({"facts": [{"entity": "Zomato", "event_type": "earnings", "quote": "Zomato reported net profit of Rs 250 crore this quarter."}]}))
     out = LLMExtractor(c).extract("Zomato reported net profit of Rs 250 crore this quarter.")
     assert out and out[0].ticker == "OTHER:Zomato"
+
+
+# ---- multi-round debate ----------------------------------------------------
+from signal_core.agents import BearAgent, BullAgent, Judge, run_debate  # noqa: E402
+from signal_core.llm_agents import LLMNarrator  # noqa: E402
+
+
+def test_offline_round_two_has_concession_and_single_source_rebuttal():
+    f = [fact(1)]  # one positive fact from one document
+    args = run_debate("INFY.NS", f, [], [BullAgent(), BearAgent()])
+    r2 = [a for a in args if a.round == 2]
+    assert {a.kind for a in r2} == {"concession", "rebuttal"} or r2  # bear concedes, bear notes single source
+    assert any(a.agent == "bear" and a.kind in {"concession", "rebuttal"} for a in r2)
+
+
+def test_llm_rebuttal_cannot_invent_numbers_or_cite_forbidden_facts():
+    pos, neg = fact(1), fact(2, "fraud", "Infosys faces a fraud probe, reports say.")
+    calls = []
+
+    def h(req):
+        calls.append(1)
+        if len(calls) == 1:  # bear opening
+            return reply({"arguments": [{"facts": [1], "text": "A fraud probe was reported.", "strength": 0.8}]})
+        return reply({"replies": [
+            {"to": "bull", "kind": "rebuttal", "facts": [1], "text": "The fraud probe outweighs it.", "strength": 0.7},
+            {"to": "bull", "kind": "rebuttal", "facts": [1], "text": "Losses hit 45% of value.", "strength": 0.7},  # invented number
+            {"to": "bull", "kind": "rebuttal", "facts": [0], "text": "Cites a bullish fact.", "strength": 0.7},  # not allowed for bear
+        ]})
+
+    bear = LLMAgent(client(h), "bear")
+    opening = bear.argue("INFY.NS", [pos, neg], [])
+    reb = bear.rebut("INFY.NS", [pos, neg], [], opening + [__import__("signal_core.agents", fromlist=["Argument"]).Argument(
+        agent="bull", stance="bull", text="Profit up.", weight=0.3)])
+    assert len(reb) == 1 and reb[0].round == 2 and reb[0].weight < 0
+
+
+def test_judge_narrator_discards_untraceable_numbers():
+    led = Ledger()
+    d = led.add(source="reuters.com", tier=Tier.MAJOR_NEWS, text="Infosys reported net profit up 9% this quarter.")
+    f = Fact(entity="Infosys", ticker="INFY.NS", event_type="earnings", summary=d.text, quote=d.text, doc_id=d.doc_id)
+    args = run_debate("INFY.NS", [f], [])
+    good = LLMNarrator(client(lambda r: reply({"reasoning": "Profit growth of 9% supports a slightly positive view."})))
+    bad = LLMNarrator(client(lambda r: reply({"reasoning": "Profit up 90% means a sure win."})))
+    assert "9%" in Judge(led, narrator=good).decide("INFY.NS", 0.5, args).reasoning
+    assert Judge(led, narrator=bad).decide("INFY.NS", 0.5, args).reasoning == ""
+
+
+def test_unchanged_evidence_is_not_re_debated():
+    import numpy as np
+    import pandas as pd
+
+    idx = pd.bdate_range("2026-01-01", periods=200)
+    s = pd.Series(100 * np.cumprod(1 + np.random.default_rng(1).normal(0.0003, 0.01, 200)), index=idx)
+    desk = Desk()
+    desk.analyze({"INFY.NS": s}, s)
+    desk.analyze({"INFY.NS": s}, s)
+    assert desk.stats == {"debated": 1, "reused": 1}

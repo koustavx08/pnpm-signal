@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from .desk import Desk
 from . import native
-from .llm_agents import LLMExtractor, llm_agents
+from .llm_agents import LLMExtractor, LLMNarrator, llm_agents
 from .llm_client import ChatClient, PromptGuard, load_dotenv
 from .market import INDEX_TICKER, PriceSource, SyntheticSource, YFinanceSource
 from . import newsfeed
@@ -59,7 +59,7 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
     src = source or (SyntheticSource() if os.getenv("SIGNAL_SOURCE") == "synthetic" else YFinanceSource())
     if desk is None:
         if llm is not None:
-            desk = Desk(extractor=LLMExtractor(llm), agents=llm_agents(llm), guard=PromptGuard(llm))
+            desk = Desk(extractor=LLMExtractor(llm), agents=llm_agents(llm), guard=PromptGuard(llm), narrator=LLMNarrator(llm))
         else:
             desk = Desk()
     tickers = list(UNIVERSE.values())[:15]  # background watch list; any ticker can be analysed on demand
@@ -80,7 +80,7 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
     def health():
         return {"ok": True, "data_source": src.name, "watching": watcher.running, "docs": len(desk.ledger.all()),
                 "llm": f"{llm.model} via {llm.base_url}" if llm else "offline rules (no API key set)",
-                "native": native.version(),
+                "native": native.version(), "debate": desk.stats,
                 "llm_usage": llm.usage if llm else None,
                 "llm_fallbacks": getattr(desk.extractor, "fallbacks", 0)}
 

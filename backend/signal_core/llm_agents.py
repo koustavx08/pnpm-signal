@@ -67,42 +67,33 @@ class LLMExtractor:
         return out
 
 
+_ROLE = {"bull": "the bull analyst: argue why the stock may beat the index",
+         "bear": "the bear analyst: argue why the stock may lag the index",
+         "risk": "the risk skeptic: point out uncertainty, volatility and what we do not know"}
+
+
 class LLMAgent:
     def __init__(self, client: ChatClient, stance: Stance):
         self.client, self.stance, self.name = client, stance, stance
         self.last_error: str | None = None
 
-    def argue(self, ticker: str, facts: list[Fact], metrics: list[Metric]) -> list[Argument]:
-        if not facts and self.stance != "risk":
-            return []
+    def _allowed(self, facts: list[Fact]) -> list[int]:
+        return [i for i, f in enumerate(facts)
+                if (self.stance == "bull" and fact_sentiment(f) >= 0) or (self.stance != "bull" and fact_sentiment(f) <= 0)]
+
+    def _parse(self, items, facts, metrics, allowed, *, round_: int, kind: str, scale: float, replies_to: str = "") -> list[Argument]:
         sign = 1 if self.stance == "bull" else -1
-        # code decides which facts this side may cite
-        allowed = [i for i, f in enumerate(facts)
-                   if (self.stance == "bull" and fact_sentiment(f) >= 0) or (self.stance != "bull" and fact_sentiment(f) <= 0)]
-        listing = [{"id": i, "event": facts[i].event_type, "text": facts[i].quote} for i in allowed]
-        role = {"bull": "the bull analyst: argue why the stock may beat the index",
-                "bear": "the bear analyst: argue why the stock may lag the index",
-                "risk": "the risk skeptic: point out uncertainty, volatility and what we do not know"}[self.stance]
-        system = (
-            f"You are {role}, on a research desk for first-time investors. Use ONLY the numbered facts and metrics given. "
-            "Never invent numbers, companies or events, and never give buy or sell advice. "
-            'Reply with JSON only: {"arguments":[{"facts":[<ids>],"text":"1-2 plain sentences","strength":0.0-1.0}]}. '
-            'If the facts do not support your side, reply {"arguments":[]}.'
-        )
-        user = json.dumps({"ticker": ticker, "facts": listing, "metrics": [m.model_dump() for m in metrics]})
-        try:
-            data = self.client.chat_json(system, user, max_tokens=700)
-        except LLMError as e:
-            self.last_error = str(e)
-            return []
         out: list[Argument] = []
-        for a in data.get("arguments", []) if isinstance(data.get("arguments"), list) else []:
+        for a in items if isinstance(items, list) else []:
             if not isinstance(a, dict) or not isinstance(a.get("text"), str):
                 continue
-            ids = [i for i in a.get("facts", []) if isinstance(i, int) and i in allowed]
+            k = kind
+            if kind == "rebuttal" and a.get("kind") == "concession":
+                k = "concession"
+            ids = [i for i in a.get("facts", []) if isinstance(i, int) and i in allowed] if isinstance(a.get("facts", []), list) else []
             if a.get("facts") and not ids:
                 continue  # it cited facts it is not allowed to use
-            if not ids and self.stance != "risk":
+            if not ids and self.stance != "risk" and k != "concession":
                 continue  # bull/bear assertions must rest on at least one cited fact
             cited = [facts[i] for i in ids]
             known = set()
@@ -117,12 +108,88 @@ class LLMAgent:
             except (TypeError, ValueError):
                 strength = 0.5
             impact = max((IMPACT.get(f.event_type, 0.3) for f in cited), default=0.2)
+            to = a.get("to") if a.get("to") in {"bull", "bear", "risk"} else replies_to
             out.append(Argument(
                 agent=self.name, stance=self.stance, text=a["text"].strip(),
                 claims=[Claim(text=f.summary, doc_id=f.doc_id, quote=f.quote) for f in cited],
-                metrics=metrics if not cited else [], weight=sign * strength * impact,
+                metrics=metrics if not cited and k != "concession" else [],
+                weight=0.0 if k == "concession" else sign * strength * impact * scale,
+                round=round_, kind=k, replies_to=to or "",  # type: ignore[arg-type]
             ))
         return out
+
+    def argue(self, ticker: str, facts: list[Fact], metrics: list[Metric]) -> list[Argument]:
+        if not facts and self.stance != "risk":
+            return []
+        allowed = self._allowed(facts)
+        listing = [{"id": i, "event": facts[i].event_type, "text": facts[i].quote} for i in allowed]
+        system = (
+            f"You are {_ROLE[self.stance]}, on a research desk for first-time investors. Use ONLY the numbered facts and metrics given. "
+            "Never invent numbers, companies or events, and never give buy or sell advice. "
+            'Reply with JSON only: {"arguments":[{"facts":[<ids>],"text":"1-2 plain sentences","strength":0.0-1.0}]}. '
+            'If the facts do not support your side, reply {"arguments":[]}.'
+        )
+        user = json.dumps({"ticker": ticker, "facts": listing, "metrics": [m.model_dump() for m in metrics]})
+        try:
+            data = self.client.chat_json(system, user, max_tokens=700)
+        except LLMError as e:
+            self.last_error = str(e)
+            return []
+        return self._parse(data.get("arguments"), facts, metrics, allowed, round_=1, kind="opening", scale=1.0)
+
+    def rebut(self, ticker: str, facts: list[Fact], metrics: list[Metric], opening: list[Argument]) -> list[Argument]:
+        others = [{"from": a.agent, "text": a.text} for a in opening if a.agent != self.name and a.stance != "risk"]
+        if not others:
+            return []
+        allowed = self._allowed(facts)
+        listing = [{"id": i, "event": facts[i].event_type, "text": facts[i].quote} for i in allowed]
+        mine = [a.text for a in opening if a.agent == self.name]
+        system = (
+            f"You are {_ROLE[self.stance]}. This is round 2 of a debate. Read the other analysts' arguments and either REBUT a point "
+            "(cite your own numbered facts, or explain a weakness such as a single source) or CONCEDE a point that is well supported. "
+            "Use ONLY the facts and metrics given; never invent numbers or events; never give buy or sell advice. "
+            'Reply with JSON only: {"replies":[{"to":"bull|bear|risk","kind":"rebuttal|concession","facts":[<ids, may be empty>],"text":"1-2 plain sentences","strength":0.0-1.0}]}. '
+            'If you have nothing to add, reply {"replies":[]}.'
+        )
+        user = json.dumps({"ticker": ticker, "your_facts": listing, "your_opening": mine, "others": others,
+                           "metrics": [m.model_dump() for m in metrics]})
+        try:
+            data = self.client.chat_json(system, user, max_tokens=700)
+        except LLMError as e:
+            self.last_error = str(e)
+            return []
+        return self._parse(data.get("replies"), facts, metrics, allowed, round_=2, kind="rebuttal", scale=0.5)
+
+
+class LLMNarrator:
+    """The Judge's voice. It explains the verdict in plain words but cannot change it: the probability is
+    already fixed by code, and any narration containing a number we cannot trace is discarded."""
+
+    def __init__(self, client: ChatClient):
+        self.client = client
+
+    def write(self, ticker: str, p: float, direction: str, kept: list[Argument]) -> str | None:
+        if not kept:
+            return None
+        points = [{"side": a.stance, "round": a.round, "kind": a.kind, "text": a.text} for a in kept]
+        system = (
+            "You are the judge on a research desk for first-time investors. The probability is already decided; do not change it. "
+            "In 2-3 plain sentences explain why the desk landed there, weighing the strongest points on each side and any concession. "
+            "Use only the points given, no new numbers, no buy or sell advice. Reply with JSON only: {\"reasoning\":\"...\"}."
+        )
+        data = self.client.chat_json(system, json.dumps({"ticker": ticker, "probability_percent": round(p * 100), "direction": direction, "points": points}),
+                                     max_tokens=500)
+        txt = data.get("reasoning")
+        if not isinstance(txt, str) or not txt.strip():
+            return None
+        known = {str(round(p * 100))}
+        for a in kept:
+            known |= numbers(a.text)
+            for c in a.claims:
+                known |= numbers(c.quote)
+        if numbers(txt) - known:
+            return None
+        return txt.strip()
 
 
 def llm_agents(client: ChatClient) -> list[LLMAgent]:

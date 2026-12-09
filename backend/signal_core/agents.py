@@ -43,6 +43,9 @@ class Argument(BaseModel):
     claims: list[Claim] = []
     metrics: list[Metric] = []
     weight: float  # signed contribution to the thesis (bull +, bear/risk -)
+    round: int = 1  # 1 = opening statements, 2 = rebuttals and concessions
+    kind: Literal["opening", "rebuttal", "concession"] = "opening"
+    replies_to: str = ""  # which agent this answers
 
 
 def fact_sentiment(fact: Fact) -> float:
@@ -88,6 +91,16 @@ class BullAgent:
                                 text=f"Price momentum is {mom.value:+.1%} vs the Nifty over ~3 months."))
         return out
 
+    def rebut(self, ticker, facts, metrics, opening):
+        bear = _opp(opening, "bear")
+        mine = [a for a in opening if a.stance == "bull" and a.claims]
+        if bear and not mine:
+            return [_concede(self.name, "bull", "bear", "Bull concedes: no verified positive evidence answers the bear's cited facts.")]
+        if len(_docs(bear)) == 1 and bear:
+            return [Argument(agent=self.name, stance="bull", text="The bear case rests on a single document; it has not been confirmed by a second source.",
+                             weight=0.03, round=2, kind="rebuttal", replies_to="bear")]
+        return []
+
 
 class BearAgent:
     name = "bear"
@@ -99,6 +112,28 @@ class BearAgent:
             out.append(Argument(agent=self.name, stance="bear", metrics=[mom], weight=-0.15,
                                 text=f"Price momentum is {mom.value:+.1%} vs the Nifty over ~3 months."))
         return out
+
+    def rebut(self, ticker, facts, metrics, opening):
+        bull = _opp(opening, "bull")
+        mine = [a for a in opening if a.stance == "bear" and a.claims]
+        if bull and not mine:
+            return [_concede(self.name, "bear", "bull", "Bear concedes: no verified negative evidence answers the bull's cited facts.")]
+        if len(_docs(bull)) == 1 and bull:
+            return [Argument(agent=self.name, stance="bear", text="The bull case rests on a single document; it has not been confirmed by a second source.",
+                             weight=-0.03, round=2, kind="rebuttal", replies_to="bull")]
+        return []
+
+
+def _docs(args: list[Argument]) -> set[str]:
+    return {c.doc_id for a in args for c in a.claims}
+
+
+def _opp(opening: list[Argument], stance: str) -> list[Argument]:
+    return [a for a in opening if a.stance == stance and a.claims]
+
+
+def _concede(agent: str, stance: Stance, to: str, why: str) -> Argument:
+    return Argument(agent=agent, stance=stance, text=why, weight=0.0, round=2, kind="concession", replies_to=to)
 
 
 class RiskAgent:
@@ -117,6 +152,12 @@ class RiskAgent:
                                 text="No verified evidence supports a directional view; the forecast stays near the base rate."))
         return out
 
+    def rebut(self, ticker, facts, metrics, opening):
+        if _opp(opening, "bull") and _opp(opening, "bear"):
+            return [Argument(agent=self.name, stance="risk", text="Verified evidence points both ways, so the range is wider and the forecast stays close to the base rate.",
+                             weight=-0.02, round=2, kind="rebuttal", replies_to="judge")]
+        return []
+
 
 DEFAULT_AGENTS: list[Agent] = [BullAgent(), BearAgent(), RiskAgent()]
 
@@ -134,6 +175,8 @@ class Thesis(BaseModel):
     dropped_arguments: list[dict]  # arguments removed because a citation failed
     verified: list[VerifiedClaim]
     citation_accuracy: float
+    reasoning: str = ""  # the Judge's plain-language reasoning (model-written when available; numbers are code-checked)
+    rounds: int = 1
 
 
 @dataclass
@@ -142,6 +185,7 @@ class Judge:
     max_adjust: float = 0.10
     gain: float = 0.08
     entails: object = None  # optional (claim, quote) -> bool
+    narrator: object = None  # optional: .write(ticker, p, direction, kept) -> str | None
 
     def decide(self, ticker: str, prior: float, arguments: list[Argument]) -> Thesis:
         kept: list[Argument] = []
@@ -170,7 +214,18 @@ class Judge:
             interval=(round(max(0.0, p - w), 3), round(min(1.0, p + w), 3)), direction=direction,
             thesis=self._write(ticker, p, direction, kept), accepted_arguments=kept,
             dropped_arguments=dropped, verified=verified, citation_accuracy=round(acc, 3),
+            reasoning=self._reason(ticker, p, direction, kept), rounds=max((a.round for a in kept), default=1),
         )
+
+    def _reason(self, ticker, p, direction, kept) -> str:
+        if self.narrator is not None:
+            try:
+                txt = self.narrator.write(ticker, round(p, 3), direction, kept)
+            except Exception:
+                txt = None
+            if txt:
+                return txt
+        return ""
 
     @staticmethod
     def _write(ticker: str, p: float, direction: str, kept: list[Argument]) -> str:
@@ -183,7 +238,13 @@ class Judge:
 
 
 def run_debate(ticker: str, facts: list[Fact], metrics: list[Metric], agents: list[Agent] | None = None) -> list[Argument]:
+    """Round 1: opening statements. Round 2: each agent reads the others' openings and rebuts or concedes."""
+    ags = agents or DEFAULT_AGENTS
     out: list[Argument] = []
-    for ag in agents or DEFAULT_AGENTS:
+    for ag in ags:
         out.extend(ag.argue(ticker, facts, metrics))
+    opening = list(out)
+    for ag in ags:
+        if hasattr(ag, "rebut"):
+            out.extend(ag.rebut(ticker, facts, metrics, opening))
     return out

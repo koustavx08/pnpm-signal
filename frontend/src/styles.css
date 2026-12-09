@@ -143,3 +143,6 @@ mark { background: var(--mark); color: var(--ink); padding: 0.05rem 0.1rem; box-
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+.round { margin: 1rem 0 0.25rem; font-weight: 600; color: var(--muted, #555); }
+.verdict-note { margin-top: 0.9rem; padding-left: 0.75rem; border-left: 3px solid var(--ink); }

@@ -100,9 +100,23 @@ function Detail({ th, change, cited, onCite }: { th: Thesis; change: string[]; c
 
       <section>
         <h3>The debate</h3>
-        <Side title="For" args={bull} cited={cited} onCite={onCite} />
-        <Side title="Against" args={bear} cited={cited} onCite={onCite} />
-        <Side title="Risks" args={risk} cited={cited} onCite={onCite} />
+        <h4 className="round">Round 1: opening statements</h4>
+        <Side title="For" args={bull.filter((a) => (a.round ?? 1) === 1)} cited={cited} onCite={onCite} />
+        <Side title="Against" args={bear.filter((a) => (a.round ?? 1) === 1)} cited={cited} onCite={onCite} />
+        <Side title="Risks" args={risk.filter((a) => (a.round ?? 1) === 1)} cited={cited} onCite={onCite} />
+        {th.accepted_arguments.some((a) => a.round === 2) && (
+          <>
+            <h4 className="round">Round 2: replies and concessions</h4>
+            <Side title="For" args={bull.filter((a) => a.round === 2)} cited={cited} onCite={onCite} />
+            <Side title="Against" args={bear.filter((a) => a.round === 2)} cited={cited} onCite={onCite} />
+            <Side title="Risks" args={risk.filter((a) => a.round === 2)} cited={cited} onCite={onCite} />
+          </>
+        )}
+        {th.reasoning && (
+          <p className="verdict-note">
+            <strong>The judge:</strong> {th.reasoning}
+          </p>
+        )}
         {!th.accepted_arguments.length && <p className="muted">No verified evidence yet. Add an item to the feed to give the agents something to argue about.</p>}
       </section>
 

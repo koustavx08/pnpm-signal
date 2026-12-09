@@ -5,12 +5,14 @@ and returns what changed versus the previous run, so the UI can show "what moved
 """
 from __future__ import annotations
 
+import hashlib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import pandas as pd
 from pydantic import BaseModel
 
-from .agents import Judge, Thesis, run_debate
+from .agents import Argument, Judge, Thesis, run_debate
 from .forecast import baseline_prob, metrics_for
 from .ledger import Ledger
 from .llm import Extractor
@@ -50,12 +52,16 @@ class Desk:
     model: MLBaseline | None = None
     agents: list | None = None  # debate agents; None = deterministic offline agents
     guard: object | None = None  # optional ML injection classifier (PromptGuard)
+    narrator: object | None = None  # optional LLM voice for the Judge's reasoning
+    workers: int = 4  # stocks debated in parallel when agents are LLM-backed
 
     def __post_init__(self):
         self.quarantine = Quarantine(self.ledger, self.extractor, self.guard)
         self.accepted: list[Fact] = []
         self.held: list[dict] = []
         self._last: dict[str, Thesis] = {}
+        self._cache: dict[str, tuple[str, Thesis, float]] = {}  # ticker -> (evidence key, thesis, vol)
+        self.stats = {"debated": 0, "reused": 0}
 
     # --- feed -----------------------------------------------------------
     def ingest(self, *, source: str, tier: Tier, text: str, title: str = "", url: str = "") -> IngestResult:
@@ -94,7 +100,7 @@ class Desk:
         return out
 
     # --- analysis -------------------------------------------------------
-    def analyze_one(self, ticker: str, series: pd.Series, index: pd.Series, source: str = "yfinance") -> tuple[Thesis, float]:
+    def _prepare(self, ticker: str, series: pd.Series, index: pd.Series, source: str):
         s, i = aligned(series, index)
         ms = metrics_for(s, i, source)
         prior = baseline_prob(ms)
@@ -102,15 +108,46 @@ class Desk:
             ml = self.model.predict(s, i)
             if ml is not None:
                 prior = ml
-        th = Judge(self.ledger).decide(ticker, prior, run_debate(ticker, self.facts_for(ticker), ms, self.agents))
+        facts = self.facts_for(ticker)
+        key = hashlib.sha1(repr((round(prior, 3), [(m.name, round(m.value, 3)) for m in ms],
+                                 sorted((f.doc_id, f.event_type, f.quote) for f in facts))).encode()).hexdigest()
         vol = next((m.value for m in ms if m.name == "annual_vol"), 0.3)
+        return ms, prior, facts, key, vol
+
+    def _debate(self, ticker: str, facts, ms) -> list[Argument]:
+        # LLM agents only run when there is evidence to argue about; otherwise the free deterministic agents do
+        return run_debate(ticker, facts, ms, self.agents if (self.agents and facts) else None)
+
+    def _judge(self, ticker: str, prior: float, args: list[Argument]) -> Thesis:
+        return Judge(self.ledger, narrator=self.narrator).decide(ticker, prior, args)
+
+    def analyze_one(self, ticker: str, series: pd.Series, index: pd.Series, source: str = "yfinance") -> tuple[Thesis, float]:
+        ms, prior, facts, key, vol = self._prepare(ticker, series, index, source)
+        hit = self._cache.get(ticker)
+        if hit and hit[0] == key:
+            self.stats["reused"] += 1
+            return hit[1], hit[2]
+        th = self._judge(ticker, prior, self._debate(ticker, facts, ms))
+        self.stats["debated"] += 1
+        self._cache[ticker] = (key, th, vol)
         return th, vol
 
     def analyze(self, prices: dict[str, pd.Series], index: pd.Series, source: str = "yfinance") -> Analysis:
         theses: dict[str, Thesis] = {}
         cands: list[Candidate] = []
-        for t, series in prices.items():
-            th, vol = self.analyze_one(t, series, index, source)
+        prep = {t: self._prepare(t, series, index, source) for t, series in prices.items()}
+        todo = [t for t, p in prep.items() if not (self._cache.get(t) and self._cache[t][0] == p[3])]
+        # debates (LLM calls) run in parallel; ledger-touching judging stays on this thread
+        with ThreadPoolExecutor(max_workers=max(1, self.workers)) as ex:
+            debates = dict(zip(todo, ex.map(lambda t: self._debate(t, prep[t][2], prep[t][0]), todo)))
+        for t in prices:
+            ms, prior, facts, key, vol = prep[t]
+            if t in debates:
+                self._cache[t] = (key, self._judge(t, prior, debates[t]), vol)
+                self.stats["debated"] += 1
+            else:
+                self.stats["reused"] += 1
+            th, vol = self._cache[t][1], self._cache[t][2]
             theses[t] = th
             cands.append(Candidate(ticker=t, probability=th.probability, vol=vol))
         portfolio = build_portfolio(cands, self.limits)

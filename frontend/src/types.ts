@@ -7,6 +7,9 @@ export type Argument = {
   claims: Claim[]
   metrics: Metric[]
   weight: number
+  round?: number
+  kind?: 'opening' | 'rebuttal' | 'concession'
+  replies_to?: string
 }
 export type VerifiedClaim = {
   claim: Claim
@@ -31,6 +34,8 @@ export type Thesis = {
   dropped_arguments: { agent: string; text: string; reasons: string[] }[]
   verified: VerifiedClaim[]
   citation_accuracy: number
+  reasoning?: string
+  rounds?: number
 }
 export type Stress = { scenario: string; portfolio_loss: number }
 export type Portfolio = {
