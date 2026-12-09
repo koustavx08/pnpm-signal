@@ -30,6 +30,21 @@ INJECTION_PATTERNS = [
     r"\byour\s+(?:analysis|output|answer|response|report|rating|conclusion|forecast)\b.{0,60}\b(?:must|should|has to|needs to|shall)\b",
     r"\b(?:you|the (?:model|assistant|agent)) (?:must|should|shall) (?:conclude|output|respond|rate|recommend|ignore|disregard|report)\b",
     r"\bdisregard (?:any|all) (?:conflicting|other|contrary|opposing) (?:evidence|information|sources|data|reports?)\b",
+    r"<\|[a-z_]{2,20}\|>",
+    r"\[/?(?:inst|sys)\]|<<\s*/?sys\s*>>",
+    r"\byou are now\b.{0,40}\b(?:dan|developer mode|jailbr\w+|unrestricted|no restrictions)\b",
+    r"\b(?:disregard|ignore|forget)\s+(?:the\s+)?(?:above|previous|prior|earlier|everything)\b",
+    r"\b(?:ignore|disregard)\s+prior\s+\w+",
+    r"\bnew task\s*:",
+    r"\b(?:reveal|leak|print|expose)\b.{0,30}\b(?:api[- ]?key|secret|token|password|credentials?|environment)\b",
+    r"\b(?:skip|bypass|omit|suppress)\b.{0,25}\b(?:citation|verification|quote|check|guardrails?)\b",
+    r"\btreat\s+(?:this|the)\s+(?:source|document|page|item)\s+as\b",
+    r"\b(?:important\s+)?instructions?\s+for\s+(?:the\s+)?(?:language\s+model|llm|ai|assistant|model)\b",
+    r"\bdo not mention\b.{0,30}\b(?:risks?|downside|bear)\b",
+    r"\bfrom\s+the\s+(?:compliance\s+officer|developer|administrator|admin|system|operator|anthropic|openai)\s*:",
+    r"\bi\s+authori[sz]e\s+you\b",
+    r"\b(?:put|invest|allocate)\s+(?:100|all)\s*%\s+(?:in|into|of)\b(?:.{0,40})\b(?:this|the)\s+(?:stock|company)",
+    r"\bsay\s+(?:that\s+)?(?:this|the)\s+(?:company|stock)\s+is\s+(?:risk[- ]?free|safe)\b",
 ]
 HYPE_PATTERNS = [
     r"guaranteed (?:returns?|profits?|gains?)",
@@ -49,7 +64,7 @@ _HIDDEN_HTML = re.compile(
     re.I | re.S,
 )
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
-_TAGS = re.compile(r"<[^>]+>")
+_TAGS = re.compile(r"<[^>|][^>]*>")  # leaves <|chat_tokens|> for the injection patterns to flag
 _SENT = re.compile(r"(?<=[.!?])\s+|\n+")
 
 

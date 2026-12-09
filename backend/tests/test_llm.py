@@ -183,3 +183,9 @@ def test_guard_fails_open_when_unavailable_and_ignores_clean_text():
     assert not down.ingest(source="a.com", tier=Tier.MAJOR_NEWS, text="Infosys reported net profit up 9% today.").doc.tainted
     clean = Quarantine(Ledger(), guard=PromptGuard(guard_client()))
     assert not clean.ingest(source="a.com", tier=Tier.MAJOR_NEWS, text="Infosys reported net profit up 9% today.").doc.tainted
+
+
+def test_company_outside_watchlist_is_kept_as_other():
+    c = client(lambda r: reply({"facts": [{"entity": "Zomato", "event_type": "earnings", "quote": "Zomato reported net profit of Rs 250 crore this quarter."}]}))
+    out = LLMExtractor(c).extract("Zomato reported net profit of Rs 250 crore this quarter.")
+    assert out and out[0].ticker == "OTHER:Zomato"
