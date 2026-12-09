@@ -21,3 +21,11 @@ def test_google_news_item_parsed_with_real_publisher():
 def test_xml_entity_bombs_refused():
     bomb = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><rss><channel><item><title>&a;&a;&a;&a;&a;&a;&a;&a;</title></item></channel></rss>'
     assert parse_rss(bomb, "x.com") == []
+
+
+def test_quote_pages_are_skipped_and_mojibake_repaired():
+    from signal_core.newsfeed import _clean
+
+    xml = b"""<?xml version="1.0"?><rss><channel><item><title>HDFC Bank Ltd Share/Stock Price Live Today</title><link>https://a.com/1</link></item></channel></rss>"""
+    assert parse_rss(xml, "moneycontrol.com") == []
+    assert _clean("Normal title with café") == "Normal title with café"

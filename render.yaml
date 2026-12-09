@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: signal
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false   # paste your Groq key in the Render dashboard
+      - key: SIGNAL_WATCH
+        value: "0"

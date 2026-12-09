@@ -70,7 +70,15 @@ class NewsItem:
 
 def _clean(s: str) -> str:
     s = re.sub(r"<[^>]+>", " ", html.unescape(s or "")).replace("#39;", "'").replace("&amp;", "&")
+    if "â" in s or "Ã" in s:  # UTF-8 that was decoded as latin-1 upstream ("â¹" for the rupee sign)
+        try:
+            s = s.encode("cp1252", errors="ignore").decode("utf-8", errors="ignore") if "â‚" in s else s.encode("latin-1").decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
     return re.sub(r"\s+", " ", s).strip()
+
+
+_JUNK = re.compile(r"(share|stock)\s*(/\s*stock\s*)?price\s*(live\s*)?(today)?|stock price, news, quote|quote and history|live today", re.I)
 
 
 def parse_rss(xml_bytes: bytes, default_source: str) -> list[NewsItem]:
@@ -92,8 +100,8 @@ def parse_rss(xml_bytes: bytes, default_source: str) -> list[NewsItem]:
             # Google News headlines read "Headline - Publisher"; strip the suffix, the real publisher is in <source>
             title = re.sub(r"\s+-\s+[^-]{2,40}$", "", title)
         desc = "" if default_source == "news.google.com" else _clean(it.findtext("description") or "")
-        if len(title) < 15:
-            continue
+        if len(title) < 15 or _JUNK.search(title):
+            continue  # quote pages, not news
         text = title if title.endswith((".", "!", "?")) else title + "."
         if desc and desc.lower() not in title.lower():
             text += " " + desc[:600]

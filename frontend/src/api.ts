@@ -26,7 +26,7 @@ export const api = {
   verify: () => fetch('/api/ledger/verify').then(j<{ ok: boolean; message: string; anchor: Anchor }>),
   proof: (id: string) => fetch(`/api/ledger/proof/${id}`).then(j<Proof>),
   alerts: () => fetch('/api/alerts').then(j<Alert[]>),
-  refreshNews: () => post('/api/news/refresh?max_items=12').then(j<NewsRefresh>),
+  refreshNews: () => post('/api/news/refresh?max_items=16').then(j<NewsRefresh>),
   tick: () => post('/api/watch/tick').then(j<Alert[]>),
 }
 

@@ -19,7 +19,7 @@ from .llm_client import ChatClient, PromptGuard, load_dotenv
 from .market import INDEX_TICKER, PriceSource, SyntheticSource, YFinanceSource
 from . import newsfeed
 from .models import Tier
-from .universe import UNIVERSE
+from .universe import UNIVERSE, find_entities
 from .watcher import PriceWatcher
 
 # Our own fixtures for the "Shock Lab" button. The organisers' real shock items are different;
@@ -103,11 +103,12 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
     seen_news: set[str] = set()
 
     @app.post("/api/news/refresh")
-    def news_refresh(max_items: int = 12, per_company: int = 3):
+    def news_refresh(max_items: int = 16, per_company: int = 3):
         """Fetch real headlines/filings (RSS), run each through the same quarantine as a manual item."""
         items, mode = newsfeed.fetch_all(tickers, per_company)
         fresh = [i for i in items if i.uid not in seen_news]
-        fresh.sort(key=lambda i: i.tier)  # official and major sources first
+        # items that name a company we cover come first, then official and major sources
+        fresh.sort(key=lambda i: (0 if find_entities(i.title) else 1, i.tier))
         done, summary = 0, {"accepted": 0, "held": 0, "dropped": 0, "attacks_caught": 0}
         shown = []
         for it in fresh[:max_items]:
@@ -188,6 +189,21 @@ def create_app(source: PriceSource | None = None, desk: Desk | None = None, watc
                 watcher.unsubscribe(q)
 
         return StreamingResponse(gen(), media_type="text/event-stream")
+
+    # Single-service deploy: serve the built dashboard from the same process (no CORS, one URL).
+    dist = Path(os.getenv("SIGNAL_STATIC", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
+    if (dist / "index.html").exists():
+        from fastapi.responses import FileResponse
+        from fastapi.staticfiles import StaticFiles
+
+        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):
+            f = (dist / path).resolve()
+            if path and f.is_file() and dist.resolve() in f.parents:
+                return FileResponse(f)
+            return FileResponse(dist / "index.html")
 
     return app
 

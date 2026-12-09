@@ -1,0 +1,9 @@
+.venv
+**/node_modules
+**/target
+backend/.env
+backend/.cache
+.git
+graphify-out
+.api.*
+.vite.*
