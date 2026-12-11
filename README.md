@@ -143,6 +143,19 @@ Orange nodes run in the Rust core (each has a pure-Python fallback). Blue nodes 
 | Frontend | React 18, Vite, TypeScript, plain CSS |
 | Market data | yfinance |
 
+## Post-quantum signed bets
+
+Paper bets are signed in the browser with ML-DSA-65 (CRYSTALS-Dilithium, [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)), using the authors' [reference code](https://github.com/pq-crystals/dilithium) vendored unmodified in `third_party/`. The key is passphrase-encrypted and never leaves the browser. The server verifies each order, applies the risk limits and returns a signed receipt. Design and limits are in the `/docs` page; this is not an audited or FIPS-validated module, and the TLS connection is not post-quantum.
+
+Build the signing library before running the backend (needs a C compiler, or `pip install ziglang`):
+
+```bash
+python native/dilithium/build.py          # server library
+python native/dilithium/build.py --wasm   # browser module (committed; needs ziglang)
+```
+
+Without the library the app runs, and signing reports itself unavailable.
+
 ## Requirements coverage
 
 | Hackathon requirement | Implementation |
@@ -241,6 +254,8 @@ Variables are read from the environment or from `backend/.env` (gitignored; see 
 | `SIGNAL_NATIVE_LIB` | Explicit path to the compiled native library |
 | `SIGNAL_RATE_LIMIT` | Max POST requests per minute per client on the costly endpoints (ingest, analyze, news, shock, watch). Default 60, 0 = off |
 | `SIGNAL_CORS_ORIGINS` | Comma-separated origins allowed to call the API from a browser. Default none (same-origin only) |
+| `SIGNAL_SIGNING_KEY` | Server key that signs receipts (`python backend/scripts/gen_signing_key.py`). Unset: generated into `backend/.cache` |
+| `SIGNAL_BETS_DB` | Where signed bets are stored (default `backend/.cache/bets.db`) |
 | `SIGNAL_STATIC` | Directory of the built frontend to serve (default `frontend/dist`) |
 
 ## API reference
@@ -262,8 +277,11 @@ Variables are read from the environment or from `backend/.env` (gitignored; see 
 | `GET` | `/api/alerts` | Price-watch alerts |
 | `GET` | `/api/alerts/stream` | Alerts as Server-Sent Events |
 | `POST` | `/api/watch/tick` | Run one price-watch cycle |
+| `GET` | `/api/signing` | Server public key, algorithm and limits |
+| `POST` | `/api/bets` | Submit a signed paper bet |
+| `GET` | `/api/bets/{key_id}` | Bets and signed receipts for a key |
 
-Interactive OpenAPI docs are served at `/docs` while the backend is running.
+Interactive OpenAPI docs are served at `/api/docs` while the backend is running. The full architecture paper is at `/docs`.
 
 ## Testing
 

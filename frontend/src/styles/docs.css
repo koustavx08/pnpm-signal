@@ -1,0 +1,85 @@
+/* The /docs technical paper. */
+
+.paper-body {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 46rem);
+  justify-content: center;
+  gap: 3rem;
+  padding: 2.5rem clamp(0.75rem, 3vw, 3rem) 5rem;
+}
+.paper-toc {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+  font-size: var(--step--1);
+}
+.paper-toc ol {
+  margin: 0;
+  padding-left: 1.5rem;
+  line-height: 2.1;
+  color: var(--dim);
+}
+.paper a {
+  color: var(--ink);
+}
+.paper-toc a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.paper-toc a:hover {
+  color: var(--brand);
+}
+.paper h1 {
+  margin: 0 0 0.5rem;
+  font: 700 clamp(1.9rem, 5vw, 3rem) / 1.1 var(--display);
+  letter-spacing: -0.04em;
+}
+.paper section {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+  line-height: 1.75;
+}
+.paper h2 {
+  margin: 0 0 1rem;
+  font: 600 var(--step-2) / 1.25 var(--display);
+}
+.paper h3 {
+  margin: 1.75rem 0 0.5rem;
+  font: 600 var(--step-1) var(--display);
+}
+.paper li {
+  margin-bottom: 0.35rem;
+}
+.paper pre {
+  overflow-x: auto;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  font-size: var(--step--1);
+  line-height: 1.6;
+}
+.paper-table {
+  overflow-x: auto;
+}
+.paper table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--step--1);
+}
+.paper th,
+.paper td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+@media (max-width: 860px) {
+  .paper-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+  .paper-toc {
+    position: static;
+  }
+}

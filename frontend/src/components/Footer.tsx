@@ -10,7 +10,7 @@ const NOISE = Array.from(
 )
 const TRACE = [...NOISE, '600,70', '780,70', '815,38', '860,108', '900,8', '935,70', '1200,70'].join(' L')
 
-type Go = (path: '/' | '/app') => (e?: MouseEvent) => void
+type Go = (path: string) => (e?: MouseEvent) => void
 
 export default function Footer({ go }: { go: Go }) {
   const ref = useRef<HTMLElement>(null)
@@ -44,6 +44,9 @@ export default function Footer({ go }: { go: Go }) {
           </a>
           <a href="/app" onClick={go('/app')}>
             Open the desk
+          </a>
+          <a href="/docs" onClick={go('/docs')}>
+            Docs
           </a>
         </nav>
         <nav aria-label="Check our work">

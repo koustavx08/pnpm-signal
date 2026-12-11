@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, Suspense, lazy } from 'react'
 import { WATCHLIST, api } from './api'
 import Alerts from './components/Alerts'
 import Evidence from './components/Evidence'
@@ -14,6 +14,8 @@ import Portfolio from './components/Portfolio'
 import Research from './components/Research'
 import Trust from './components/Trust'
 import Trade from './components/Trade'
+
+const Docs = lazy(() => import('./components/Docs'))
 import Watchlist from './components/Watchlist'
 import Sidebar from './components/Sidebar'
 import Footer from './components/Footer'
@@ -21,21 +23,22 @@ import type { Analysis, Claim, Health, IngestResult } from './types'
 
 type Tab = 'research' | 'bet' | 'portfolio' | 'kept' | 'ledger' | 'watch'
 
-const isApp = () => window.location.pathname.replace(/\/+$/, '') === '/app'
+const currentPath = () => window.location.pathname.replace(/\/+$/, '') || '/'
 
 const isPhone = () => window.matchMedia?.('(max-width: 760px)')?.matches === true
 
 export default function App() {
-  const [onApp, setOnApp] = useState(isApp)
+  const [path, setPath] = useState(currentPath)
+  const onApp = path === '/app'
   useEffect(() => {
-    const on = () => setOnApp(isApp())
+    const on = () => setPath(currentPath())
     window.addEventListener('popstate', on)
     return () => window.removeEventListener('popstate', on)
   }, [])
-  const go = (path: '/' | '/app') => (e?: React.MouseEvent) => {
+  const go = (to: string) => (e?: React.MouseEvent) => {
     e?.preventDefault()
-    window.history.pushState(null, '', path)
-    setOnApp(path === '/app')
+    window.history.pushState(null, '', to)
+    setPath(currentPath())
     window.scrollTo(0, 0)
   }
 
@@ -93,6 +96,16 @@ export default function App() {
     setTab('research')
     void run()
   }
+
+  if (path === '/docs')
+    return (
+      <div className="app">
+        <Suspense fallback={<p className="muted">Loading…</p>}>
+          <Docs go={go} />
+        </Suspense>
+        <Footer go={go} />
+      </div>
+    )
 
   const enter = go('/app')
   const synthetic = health?.data_source === 'synthetic-demo'
