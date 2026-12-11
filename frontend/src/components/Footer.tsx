@@ -36,7 +36,7 @@ export default function Footer({ go }: { go: Go }) {
         <path className="trace" d={`M${TRACE}`} pathLength="1" />
       </svg>
       <div className="bigfoot-top">
-        <p className="bigfoot-line">A research desk that shows its sources and ignores the noise.</p>
+        <p className="bigfoot-line">Signed paper bets on a research desk that shows its sources.</p>
         <nav aria-label="Product">
           <p>Product</p>
           <a href="/" onClick={go('/')}>

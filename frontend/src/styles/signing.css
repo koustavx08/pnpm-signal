@@ -1,0 +1,110 @@
+/* Landing: how bets are signed. */
+
+.signing {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 4rem clamp(0.75rem, 3vw, 3rem);
+  border-top: 1px solid var(--rule);
+}
+.signing h2 {
+  margin: 0 0 1rem;
+  font: 500 clamp(1.7rem, 4vw, 3.4rem) / 1.1 var(--display);
+  letter-spacing: -0.04em;
+}
+.signing-lead,
+.signing-foot {
+  max-width: 44rem;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.signing-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3rem;
+  margin: 2.5rem 0;
+}
+.signing ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: sig;
+}
+.signing li {
+  counter-increment: sig;
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.signing li::before {
+  content: counter(sig);
+  grid-row: span 2;
+  color: var(--brand);
+  font: 700 var(--step-2) var(--display);
+}
+.signing li h3,
+.tryit h3 {
+  margin: 0 0 0.4rem;
+  font: 600 var(--step-1) / 1.3 var(--display);
+}
+.signing li p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.tryit {
+  align-self: start;
+  min-width: 0;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border: 1px solid var(--brand);
+  background: var(--panel);
+}
+.tryit label {
+  display: grid;
+  gap: 0.35rem;
+}
+.tryit code {
+  overflow-wrap: anywhere;
+  font-size: var(--step--1);
+}
+.tryit-sig {
+  display: block;
+  color: var(--dim);
+}
+.tryit-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+.verdict {
+  margin: 0.75rem 0 0;
+  font-weight: 700;
+}
+.verdict.ok {
+  color: var(--gain);
+}
+.verdict.bad {
+  color: var(--loss);
+}
+.signing-foot a {
+  color: var(--ink);
+}
+.hero .cap.lead {
+  max-width: 34rem;
+  font-size: clamp(1.15rem, 1.7vw, 1.6rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.cap-sub {
+  margin: -0.35rem 0 0.9rem;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+@media (max-width: 900px) {
+  .signing-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}

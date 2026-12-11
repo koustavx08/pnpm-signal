@@ -14,6 +14,7 @@ import Portfolio from './components/Portfolio'
 import Research from './components/Research'
 import Trust from './components/Trust'
 import Trade from './components/Trade'
+import Signing from './components/Signing'
 
 const Docs = lazy(() => import('./components/Docs'))
 import Watchlist from './components/Watchlist'
@@ -129,6 +130,7 @@ export default function App() {
         <main id="main" tabIndex={-1}>
           <Hero analysis={analysis} health={health} selected={selected} onEnter={enter} />
           <Curtain />
+          <Signing onDocs={go('/docs#signing')} />
           <Parts analysis={analysis} health={health} selected={selected} />
           <Walk analysis={analysis} selected={selected} onEnter={enter} />
           <Pipeline />

@@ -17,7 +17,7 @@ export default function Hero({ analysis, health, selected, onEnter }: Props) {
         <span className="brand">
           <Roundel /> <strong>SIGNAL</strong>
         </span>
-        <span className="hero-desc">AI research desk for Indian stocks</span>
+        <span className="hero-desc">Post-quantum signed paper trading</span>
         <span className="spacer" />
         <span className="hero-note">PAPER TRADING ONLY</span>
         <button className="pill" onClick={onEnter}>
@@ -63,7 +63,12 @@ export default function Hero({ analysis, health, selected, onEnter }: Props) {
               </div>
             </dl>
             <div className="wm">
-              <p className="cap">A RESEARCH DESK THAT SHOWS ITS SOURCES.</p>
+              <p className="cap lead">
+                EVERY BET SIGNED.
+                <br />
+                POST-QUANTUM.
+              </p>
+              <p className="cap-sub">On a research desk for Indian stocks that shows its sources.</p>
               <h1>
                 <span className="sr-only">SIGNAL</span>
                 <span className="w-l" aria-hidden="true">
@@ -91,7 +96,7 @@ export default function Hero({ analysis, health, selected, onEnter }: Props) {
               THE AI ARGUES. PLAIN CODE SETS THE NUMBERS.
               <br />
               <br />
-              PAPER MONEY ONLY.
+              YOUR KEY SIGNS YOUR BET. PAPER MONEY ONLY.
               <i className="block" aria-hidden="true" />
             </p>
           </div>
@@ -123,8 +128,8 @@ export default function Hero({ analysis, health, selected, onEnter }: Props) {
         </div>
         <div className="statement reveal" ref={stRef}>
           <h2>
-            <span style={{ ['--i' as string]: 0 }}>CITE EVERYTHING.</span>
-            <span style={{ ['--i' as string]: 1 }}>TRUST NOTHING UNVERIFIED.</span>
+            <span style={{ ['--i' as string]: 0 }}>SIGN EVERY BET.</span>
+            <span style={{ ['--i' as string]: 1 }}>CITE EVERY CLAIM.</span>
             <span style={{ ['--i' as string]: 2 }}>FORECAST HONESTLY.</span>
           </h2>
         </div>

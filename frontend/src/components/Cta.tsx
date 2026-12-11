@@ -1,7 +1,7 @@
 import { useScramble } from '../motion'
 import { Roundel } from './Roundel'
 
-const TEXT = 'OPEN THE DESK.\nCHECK EVERY SOURCE.'
+const TEXT = 'CHECK THE SOURCE.\nSIGN THE BET.'
 
 export default function Cta({ onEnter }: { onEnter: () => void }) {
   const [ref, out] = useScramble<HTMLHeadingElement>(TEXT)
@@ -15,7 +15,7 @@ export default function Cta({ onEnter }: { onEnter: () => void }) {
         </h2>
         <div className="cta-side">
           <p>
-            NO REAL TRADES.
+            SIGNED WITH YOUR KEY. NO REAL TRADES.
             <br />
             EDUCATION, NOT ADVICE.
           </p>
