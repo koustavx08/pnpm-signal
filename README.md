@@ -15,6 +15,8 @@ Built for the PromptWaves hackathon (9–10 December 2026), problem statement *"
 
 **[▶ Watch the full walkthrough on YouTube (1:43)](https://youtu.be/eapXcQzd_2E)**. The preview above plays at 3× speed. The video shows the app running locally on live NSE prices with the NVIDIA NIM model: the forecast, a real RBI rate hike being accepted and cited, a fraud rumour being held, a poisoned document being caught, the Hindi explainer, the paper portfolio and the evidence ledger.
 
+**[🌐 Live demo on Render](https://signal-bbzp.onrender.com/)** — try the dashboard, run research on NSE stocks, add news, trigger shock scenarios, and explore the evidence ledger.
+
 ## Screenshots
 
 | | |
