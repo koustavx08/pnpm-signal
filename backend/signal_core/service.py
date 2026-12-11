@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -41,6 +42,7 @@ class Analyzer:
     def __init__(self, desk: Desk, source: PriceSource, log_path: Path):
         self.desk, self.source, self.log_path = desk, source, log_path
         self.prewarmed = threading.Event()
+        self.seal: Callable[[list[dict]], None] | None = None  # signs forecasts as they are made
         self._lock = threading.Lock()  # prewarm and a dashboard click must not debate the same stocks twice
 
     def run(self, chosen: list[str], deep: list[str] | None = None):
@@ -49,6 +51,20 @@ class Analyzer:
             res = self.desk.analyze(prices, index, used.name, set(deep) if deep is not None else None)
         self.prewarmed.set()
         self._log(res, prices, index)
+        if self.seal:
+            self.seal(
+                [
+                    {
+                        "ticker": t,
+                        "probability": th.probability,
+                        "horizon": th.horizon,
+                        "price": round(float(prices[t].iloc[-1]), 2),
+                        "index": round(float(index.iloc[-1]), 2),
+                        "price_source": used.name,
+                    }
+                    for t, th in res.theses.items()
+                ]
+            )
         return res
 
     def price_series(self, ticker: str, points: int = 500) -> dict:

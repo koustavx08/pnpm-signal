@@ -30,6 +30,8 @@ MAX_AGE_S = 300
 PRICE_TOLERANCE = 0.01
 BET_CONTEXT = b"signal-bet-v1"
 RECEIPT_CONTEXT = b"signal-receipt-v1"
+FORECAST_CONTEXT = b"signal-forecast-v1"
+RESEAL_AFTER_S = 86_400
 
 # returns (last price in rupees, name of the data source)
 PriceLookup = Callable[[str], tuple[float, str]]
@@ -99,6 +101,7 @@ class BetDesk:
                 public_key TEXT, payload TEXT, signature TEXT, receipt TEXT, receipt_signature TEXT,
                 UNIQUE (key_id, nonce))"""
         )
+        self.db.execute("CREATE TABLE IF NOT EXISTS seals (ticker TEXT, at INTEGER, probability REAL, statement TEXT, signature TEXT)")
         self.db.commit()
 
     def info(self) -> dict:
@@ -216,3 +219,30 @@ class BetDesk:
             book = self.portfolio(owner)
         keys = ("payload", "signature", "receipt", "receipt_signature")
         return {"bets": [dict(zip(keys, r, strict=True)) for r in rows], **book}
+
+    def seal(self, forecasts: list[dict]) -> None:
+        """Sign each forecast as it is made, so a saved copy shows later whether it was changed.
+
+        One seal per stock per day unless the probability moves. The time inside is this server's own clock.
+        """
+        if not self.available:
+            return
+        now = int(time.time())
+        with self._lock:
+            for f in forecasts:
+                last = self.db.execute(
+                    "SELECT at,probability FROM seals WHERE ticker=? ORDER BY rowid DESC LIMIT 1", (f["ticker"],)
+                ).fetchone()
+                if last and last[1] == f["probability"] and now - last[0] < RESEAL_AFTER_S:
+                    continue
+                statement = json.dumps({"v": 1, **f, "made_at": now, "server_key_id": key_id(self.public_key)}, separators=(",", ":"))
+                signature = _b64(pqc.sign(self._secret_key, statement.encode("utf-8"), FORECAST_CONTEXT))
+                self.db.execute("INSERT INTO seals VALUES (?,?,?,?,?)", (f["ticker"], now, f["probability"], statement, signature))
+            self.db.commit()
+
+    def seals(self, ticker: str, limit: int = 20) -> dict:
+        with self._lock:
+            rows = self.db.execute(
+                "SELECT statement,signature FROM seals WHERE ticker=? ORDER BY rowid DESC LIMIT ?", (ticker, limit)
+            ).fetchall()
+        return {"seals": [{"statement": s, "signature": g} for s, g in rows]}

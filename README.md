@@ -277,6 +277,8 @@ Variables are read from the environment or from `backend/.env` (gitignored; see 
 | `GET` | `/api/alerts` | Price-watch alerts |
 | `GET` | `/api/alerts/stream` | Alerts as Server-Sent Events |
 | `POST` | `/api/watch/tick` | Run one price-watch cycle |
+| `GET` | `/api/seals/{ticker}` | Forecasts signed when they were made |
+| `POST` | `/api/check-tip` | Compare a pasted tip with verified news (stores nothing) |
 | `GET` | `/api/signing` | Server public key, algorithm and limits |
 | `POST` | `/api/bets` | Submit a signed paper bet |
 | `GET` | `/api/bets/{key_id}` | Bets and signed receipts for a key |

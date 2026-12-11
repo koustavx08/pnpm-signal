@@ -298,6 +298,12 @@ context: "signal-bet-v1"`}</Pre>
           &ldquo;signal-receipt-v1&rdquo;. Your browser verifies it. The separate contexts mean a signature made for one purpose cannot be
           reused for the other.
         </p>
+        <h3>Sealed forecasts</h3>
+        <p>
+          The server signs each new forecast with its probability, prices and time, under context &ldquo;signal-forecast-v1&rdquo;. A copy
+          you keep shows later whether it was changed. The time is the server&rsquo;s own clock, and seals do not stop it from deleting or
+          withholding forecasts.
+        </p>
         <h3>What it does not prove</h3>
         <ul>
           <li>A signature proves possession of a key, not who the person is. Anyone can make a new key.</li>
@@ -332,6 +338,8 @@ context: "signal-bet-v1"`}</Pre>
             ['POST /api/watch/tick', 'Run one watch cycle'],
             ['GET /api/signing', 'Server public key and limits'],
             ['POST /api/bets', 'Submit a signed bet'],
+            ['GET /api/seals/{ticker}', 'Signed forecasts'],
+            ['POST /api/check-tip', 'Compare a tip with verified news; stores nothing'],
             ['GET /api/bets/{key_id}', 'Bets and receipts for a key'],
           ]}
         />

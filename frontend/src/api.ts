@@ -1,5 +1,7 @@
 import type {
   SigningInfo,
+  SignedForecast,
+  TipResult,
   SignedBet,
   BetBook,
   PriceSeries,
@@ -43,6 +45,8 @@ export const api = {
   alerts: () => fetch('/api/alerts').then(j<Alert[]>),
   refreshNews: () => post('/api/news/refresh?max_items=16').then(j<NewsRefresh>),
   tick: () => post('/api/watch/tick').then(j<Alert[]>),
+  seals: (t: string) => fetch(`/api/seals/${encodeURIComponent(t)}`).then(j<{ seals: SignedForecast[] }>),
+  checkTip: (text: string) => post('/api/check-tip', { text }).then(j<TipResult>),
   signing: () => fetch('/api/signing').then(j<SigningInfo>),
   placeBet: (b: { payload: string; public_key: string; signature: string }) => post('/api/bets', b).then(j<SignedBet>),
   bets: (keyId: string) => fetch(`/api/bets/${keyId}`).then(j<BetBook>),

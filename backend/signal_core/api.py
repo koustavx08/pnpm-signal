@@ -20,10 +20,11 @@ from .llm_agents import LLMExtractor, LLMNarrator, llm_agents
 from .llm_client import ChatClient, PromptGuard, load_dotenv
 from .market import PriceSource, SyntheticSource, YFinanceSource
 from .models import Tier
-from .schemas import AnalyzeBody, BetBody, IngestBody
+from .schemas import AnalyzeBody, BetBody, IngestBody, TipBody
 from .security import RateLimit, SecurityHeaders
 from .service import Analyzer, MarketDataUnavailable, NewsIngestor, ingest_payload
 from .shocks import SHOCKS
+from .tips import check_tip
 from .universe import UNIVERSE
 from .watcher import PriceWatcher
 
@@ -129,6 +130,10 @@ def _add_feed_routes(app: FastAPI, desk: Desk, news: NewsIngestor, limited: list
             raise HTTPException(404, f"unknown shock; choose from {sorted(SHOCKS)}")
         return ingest(IngestBody(**{**SHOCKS[kind], "tier": int(SHOCKS[kind]["tier"])}))
 
+    @app.post("/api/check-tip", dependencies=limited)
+    def tip(body: TipBody):
+        return check_tip(desk, body.text)
+
     @app.post("/api/news/refresh", dependencies=limited)
     def news_refresh(max_items: int = Query(16, ge=1, le=40), per_company: int = Query(3, ge=1, le=5)):
         return news.refresh(max_items, per_company)
@@ -215,6 +220,10 @@ def _add_bet_routes(app: FastAPI, bets: BetDesk, limited: list) -> None:
     def place_bet(body: BetBody):
         return bets.place(body.payload, body.public_key, body.signature)
 
+    @app.get("/api/seals/{ticker}")
+    def forecast_seals(ticker: str):
+        return bets.seals(ticker)
+
     @app.get("/api/bets/{owner}")
     def bet_history(owner: str):
         return bets.history(owner)
@@ -287,7 +296,9 @@ def create_app(
     _add_forecast_routes(app, analyzer, tickers, limited)
     _add_ledger_routes(app, desk)
     _add_watch_routes(app, watcher, limited)
-    _add_bet_routes(app, _build_bets(analyzer), limited)
+    bets = _build_bets(analyzer)
+    analyzer.seal = bets.seal
+    _add_bet_routes(app, bets, limited)
     _serve_dashboard(app)  # last: its catch-all route must not shadow the API
     return app
 

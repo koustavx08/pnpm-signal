@@ -179,3 +179,14 @@ export interface BetBook {
   cash_inr: number
   cost_inr: Record<string, number>
 }
+
+export interface SignedForecast {
+  statement: string
+  signature: string
+}
+
+export interface TipResult {
+  verdict: 'manipulation' | 'hype' | 'unsupported' | 'related' | 'nothing_to_check'
+  warnings: string[]
+  claims: { company: string; event: string; quote: string; sources: { doc_id: string; source: string; quote: string }[] }[]
+}

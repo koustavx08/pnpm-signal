@@ -2,6 +2,7 @@ import Scorecard from './Scorecard'
 import ForecastChart from './ForecastChart'
 import PriceChart from './PriceChart'
 import Fold from './Fold'
+import Seal from './Seal'
 import { useState } from 'react'
 import { explainSimply, type Lang } from '../explain'
 import type { Analysis, Argument, Claim, Thesis } from '../types'
@@ -22,6 +23,7 @@ export default function Research({ analysis, selected, cited, onCite }: Props) {
       {th && (
         <Fold title="Forecast">
           <ForecastChart th={th} />
+          <Seal ticker={selected} probability={th.probability} />
         </Fold>
       )}
       <Fold title="Price">

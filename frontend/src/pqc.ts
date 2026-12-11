@@ -4,6 +4,7 @@
 export const SIZES = { publicKey: 1952, secretKey: 4032, signature: 3309 }
 export const BET_CONTEXT = 'signal-bet-v1'
 export const RECEIPT_CONTEXT = 'signal-receipt-v1'
+export const FORECAST_CONTEXT = 'signal-forecast-v1'
 
 type Exports = {
   memory: WebAssembly.Memory

@@ -31,3 +31,7 @@ class BetBody(BaseModel):
     payload: str = Field(max_length=1_000)
     public_key: str = Field(max_length=2_700)
     signature: str = Field(max_length=4_500)
+
+
+class TipBody(BaseModel):
+    text: str = Field(min_length=1, max_length=2_000)

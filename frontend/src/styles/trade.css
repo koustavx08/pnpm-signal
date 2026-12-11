@@ -1,3 +1,10 @@
+.seal {
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+.seal a {
+  color: var(--ink);
+}
 .trade .stack {
   max-width: 28rem;
   margin: var(--s-2, 1rem) 0 1.5rem;

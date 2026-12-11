@@ -14,6 +14,7 @@ import Portfolio from './components/Portfolio'
 import Research from './components/Research'
 import Trust from './components/Trust'
 import Trade from './components/Trade'
+import TipCheck from './components/TipCheck'
 import Signing from './components/Signing'
 
 const Docs = lazy(() => import('./components/Docs'))
@@ -22,7 +23,7 @@ import Sidebar from './components/Sidebar'
 import Footer from './components/Footer'
 import type { Analysis, Claim, Health, IngestResult } from './types'
 
-type Tab = 'research' | 'bet' | 'portfolio' | 'kept' | 'ledger' | 'watch'
+type Tab = 'research' | 'tip' | 'bet' | 'portfolio' | 'kept' | 'ledger' | 'watch'
 
 const currentPath = () => window.location.pathname.replace(/\/+$/, '') || '/'
 
@@ -189,6 +190,7 @@ export default function App() {
                 {(
                   [
                     ['research', 'Research'],
+                    ['tip', 'Check a tip'],
                     ['bet', 'Place a bet'],
                     ['portfolio', 'Portfolio'],
                     ['kept', `Kept out${heldCount ? ` (${heldCount})` : ''}`],
@@ -221,6 +223,7 @@ export default function App() {
 
               <div key={tab} className="pane">
                 {tab === 'research' && <Research analysis={analysis} selected={selected} cited={cited} onCite={cite} />}
+                {tab === 'tip' && <TipCheck />}
                 {tab === 'bet' && <Trade selected={selected} />}
                 {tab === 'portfolio' && analysis && <Portfolio p={analysis.portfolio} />}
                 {tab === 'kept' && analysis && <Trust a={analysis} />}
