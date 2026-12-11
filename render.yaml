@@ -7,5 +7,7 @@ services:
     envVars:
       - key: NVIDIA_API_KEY
         sync: false   # paste your NVIDIA key in the Render dashboard
+      - key: SIGNAL_SIGNING_KEY
+        sync: false   # output of: python backend/scripts/gen_signing_key.py
       - key: SIGNAL_WATCH
         value: "0"

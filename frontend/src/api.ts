@@ -1,4 +1,18 @@
-import type { PriceSeries, NewsRefresh, Alert, Analysis, Anchor, Doc, Health, IngestResult, LedgerRow, Proof } from './types'
+import type {
+  SigningInfo,
+  SignedBet,
+  BetBook,
+  PriceSeries,
+  NewsRefresh,
+  Alert,
+  Analysis,
+  Anchor,
+  Doc,
+  Health,
+  IngestResult,
+  LedgerRow,
+  Proof,
+} from './types'
 
 async function j<T>(r: Response): Promise<T> {
   if (!r.ok) {
@@ -29,6 +43,9 @@ export const api = {
   alerts: () => fetch('/api/alerts').then(j<Alert[]>),
   refreshNews: () => post('/api/news/refresh?max_items=16').then(j<NewsRefresh>),
   tick: () => post('/api/watch/tick').then(j<Alert[]>),
+  signing: () => fetch('/api/signing').then(j<SigningInfo>),
+  placeBet: (b: { payload: string; public_key: string; signature: string }) => post('/api/bets', b).then(j<SignedBet>),
+  bets: (keyId: string) => fetch(`/api/bets/${keyId}`).then(j<BetBook>),
 }
 
 export const TIERS: Record<number, string> = {

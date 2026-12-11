@@ -8,7 +8,7 @@ from collections import deque
 from fastapi import HTTPException, Request
 
 CSP = (
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
     "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 )
 SECURITY_HEADERS = [
@@ -28,7 +28,7 @@ class SecurityHeaders:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        docs = scope["path"].startswith(("/docs", "/redoc"))
+        docs = scope["path"].startswith("/api/docs")
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":

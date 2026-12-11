@@ -13,13 +13,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import native, newsfeed
+from . import native, newsfeed, pqc
+from .bets import BetDesk, BetRejected
 from .desk import Desk
 from .llm_agents import LLMExtractor, LLMNarrator, llm_agents
 from .llm_client import ChatClient, PromptGuard, load_dotenv
 from .market import PriceSource, SyntheticSource, YFinanceSource
 from .models import Tier
-from .schemas import AnalyzeBody, IngestBody
+from .schemas import AnalyzeBody, BetBody, IngestBody
 from .security import RateLimit, SecurityHeaders
 from .service import Analyzer, MarketDataUnavailable, NewsIngestor, ingest_payload
 from .shocks import SHOCKS
@@ -188,6 +189,37 @@ def _add_ledger_routes(app: FastAPI, desk: Desk) -> None:
         return {**p, "valid": desk.ledger.verify_proof(p)}
 
 
+def _build_bets(analyzer: Analyzer) -> BetDesk:
+    def last_price(ticker: str) -> tuple[float, str]:
+        series = analyzer.price_series(ticker, points=1)
+        return series["close"][-1], series["source"]
+
+    db = os.getenv("SIGNAL_BETS_DB", str(BACKEND / ".cache" / "bets.db"))
+    return BetDesk(last_price, db, None if db == ":memory:" else BACKEND / ".cache" / "signing.key")
+
+
+def _add_bet_routes(app: FastAPI, bets: BetDesk, limited: list) -> None:
+    @app.exception_handler(BetRejected)
+    def _rejected(_request, exc: BetRejected):
+        return JSONResponse({"detail": str(exc)}, status_code=422)
+
+    @app.exception_handler(pqc.SigningUnavailable)
+    def _unsigned(_request, exc: pqc.SigningUnavailable):
+        return JSONResponse({"detail": str(exc)}, status_code=503)
+
+    @app.get("/api/signing")
+    def signing():
+        return bets.info()
+
+    @app.post("/api/bets", dependencies=limited)
+    def place_bet(body: BetBody):
+        return bets.place(body.payload, body.public_key, body.signature)
+
+    @app.get("/api/bets/{owner}")
+    def bet_history(owner: str):
+        return bets.history(owner)
+
+
 def _add_watch_routes(app: FastAPI, watcher: PriceWatcher, limited: list) -> None:
     @app.get("/api/alerts")
     def alerts():
@@ -239,7 +271,9 @@ def create_app(
         if task:
             task.cancel()
 
-    app = FastAPI(title="Signal research desk", lifespan=lifespan)
+    app = FastAPI(
+        title="Signal research desk", lifespan=lifespan, docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json"
+    )  # /docs is the dashboard's own architecture paper
     _add_security(app)
 
     @app.exception_handler(MarketDataUnavailable)
@@ -253,6 +287,7 @@ def create_app(
     _add_forecast_routes(app, analyzer, tickers, limited)
     _add_ledger_routes(app, desk)
     _add_watch_routes(app, watcher, limited)
+    _add_bet_routes(app, _build_bets(analyzer), limited)
     _serve_dashboard(app)  # last: its catch-all route must not shadow the API
     return app
 

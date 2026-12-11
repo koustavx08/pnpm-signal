@@ -39,3 +39,4 @@ graphify-out/
 Thumbs.db
 .idea/
 .vscode/
+native/dilithium/build/

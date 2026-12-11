@@ -13,12 +13,13 @@ import LedgerView from './components/LedgerView'
 import Portfolio from './components/Portfolio'
 import Research from './components/Research'
 import Trust from './components/Trust'
+import Trade from './components/Trade'
 import Watchlist from './components/Watchlist'
 import Sidebar from './components/Sidebar'
 import Footer from './components/Footer'
 import type { Analysis, Claim, Health, IngestResult } from './types'
 
-type Tab = 'research' | 'portfolio' | 'kept' | 'ledger' | 'watch'
+type Tab = 'research' | 'bet' | 'portfolio' | 'kept' | 'ledger' | 'watch'
 
 const isApp = () => window.location.pathname.replace(/\/+$/, '') === '/app'
 
@@ -173,6 +174,7 @@ export default function App() {
                 {(
                   [
                     ['research', 'Research'],
+                    ['bet', 'Place a bet'],
                     ['portfolio', 'Portfolio'],
                     ['kept', `Kept out${heldCount ? ` (${heldCount})` : ''}`],
                     ['ledger', 'Ledger'],
@@ -204,6 +206,7 @@ export default function App() {
 
               <div key={tab} className="pane">
                 {tab === 'research' && <Research analysis={analysis} selected={selected} cited={cited} onCite={cite} />}
+                {tab === 'bet' && <Trade selected={selected} />}
                 {tab === 'portfolio' && analysis && <Portfolio p={analysis.portfolio} />}
                 {tab === 'kept' && analysis && <Trust a={analysis} />}
                 {tab === 'ledger' && <LedgerView version={version} />}

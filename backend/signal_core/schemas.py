@@ -24,3 +24,10 @@ class AnalyzeBody(BaseModel):
     deep: list[Ticker] | None = Field(
         None, max_length=60
     )  # tickers that get the AI debate (rate-limited LLM); omitted = all; others use the free rule-based debate
+
+
+class BetBody(BaseModel):
+    # the signed bytes plus the key and signature, base64; caps sit just above the ML-DSA-65 sizes
+    payload: str = Field(max_length=1_000)
+    public_key: str = Field(max_length=2_700)
+    signature: str = Field(max_length=4_500)

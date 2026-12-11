@@ -157,3 +157,25 @@ export type NewsRefresh = {
   dropped: number
   attacks_caught: number
 }
+
+export interface SigningInfo {
+  available: boolean
+  algorithm: string
+  server_public_key: string
+  server_key_id: string
+  capital_inr: number
+  limits: { per_stock: number; per_sector: number; min_cash: number }
+}
+
+export interface SignedBet {
+  payload: string
+  signature: string
+  receipt: string
+  receipt_signature: string
+}
+
+export interface BetBook {
+  bets: SignedBet[]
+  cash_inr: number
+  cost_inr: Record<string, number>
+}

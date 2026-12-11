@@ -1,0 +1,26 @@
+.trade .stack {
+  max-width: 28rem;
+  margin: var(--s-2, 1rem) 0 1.5rem;
+}
+.trade .consent {
+  border: 1px solid var(--brand);
+  padding: 1.25rem;
+}
+.signed-text {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: var(--step--1);
+  margin-top: 0.5rem;
+}
+.bet-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.bet-list li > span {
+  width: 100%;
+  font-size: var(--step--1);
+}
