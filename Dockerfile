@@ -11,14 +11,14 @@ WORKDIR /core
 COPY rust/signal_native/ ./
 RUN cargo build --release
 
-FROM python:3.11-slim AS dilithium
+FROM python:3.15-slim AS dilithium
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev
 WORKDIR /src
 COPY third_party/ third_party/
 COPY native/ native/
 RUN python native/dilithium/build.py
 
-FROM python:3.11-slim
+FROM python:3.15-slim
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install --no-cache-dir -r backend/requirements.txt
